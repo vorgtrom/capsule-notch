@@ -17,7 +17,7 @@ namespace Capsule
     // prompts that the hook passes on, and shows the oldest on Claude's card (act-from-notch spec §3).
     public sealed class Controller : IDisposable
     {
-        const long ClaudeActiveMs = 60 * 1000, ClaudeIdleMs = 300 * 1000, CodexEveryMs = 300 * 1000;
+        const long ClaudeActiveMs = 60 * 1000, ClaudeIdleMs = 300 * 1000, CodexEveryMs = 300 * 1000, HiggsfieldEveryMs = 600 * 1000;
         const int CmdRefresh = 1, CmdShow = 2, CmdHooks = 3, CmdAutostart = 4, CmdFolder = 5, CmdQuit = 6, CmdUpdate = 7, CmdCheckUpdates = 8, CmdCodexHooks = 9, CmdLimitAlerts = 10, CmdSounds = 11, CmdFocus = 12, CmdCapture = 13;
         const int CmdFinishedAlerts = 14;
         const string ScoopUpdateCommand = "scoop update capsule";
@@ -40,6 +40,9 @@ namespace Capsule
         UsagePeriod usagePeriod = UsagePeriod.Heat;
         int usageOffset;             // the Usage page's period: 0 now, -1 the one before
         List<IModule> modules;
+        UsageModule higgsfield;                // Higgsfield's credits, once signed in to it in the settings
+        HiggsfieldConnection higgsfieldLink;
+        bool higgsfieldOn;                     // signed in: read once and on each change, not on every redraw
         NotchWindow notch;
         HoverCard card;
         PanelWindow panel;
@@ -127,6 +130,18 @@ namespace Capsule
             codex = new UsageModule(new CodexUsage(Paths.CodexHome, cachedCodex), () => CodexEveryMs);
             claude.Changed += OnUsageChecked;
             codex.Changed += OnUsageChecked;
+            var higgsfieldAuth = new HiggsfieldAuth();
+            higgsfieldLink = new HiggsfieldConnection(Paths.HiggsfieldTokenFile, higgsfieldAuth);
+            higgsfieldOn = higgsfieldLink.SignedIn;
+            higgsfield = new UsageModule(new HiggsfieldUsage(Paths.HiggsfieldTokenFile, higgsfieldAuth, new HiggsfieldMcp()), () => HiggsfieldEveryMs);
+            higgsfield.Changed += delegate { Guard("render", Render); };
+            higgsfieldLink.Changed += delegate
+            {
+                higgsfieldOn = higgsfieldLink.SignedIn;
+                ShowHiggsfieldIfOpen();
+                Guard("render", Render);
+            };
+            higgsfieldLink.Signed += delegate { higgsfield.Refresh(); };
             ideas = new IdeasModule(Paths.IdeasQueueFile, Paths.IdeasDiscardedFile, Paths.NotionSecretFile, () => config.NotionDatabase, TaskScheduler.FromCurrentSynchronizationContext());
             ideas.Changed += delegate { if (panel.IsOpen) panel.Refresh(PanelNow()); };
             calendar = new CalendarModule(Paths.GoogleTokenFile, Paths.GoogleClientSecretFile, Paths.GoogleLinkFile, () => config.GoogleClientId, () => config.CalendarChoices, TaskScheduler.FromCurrentSynchronizationContext());
@@ -146,7 +161,7 @@ namespace Capsule
             samples = SampleStore.Load(Paths.UsageSamplesFile);
             music = new MusicModule(new WindowsMusicSource(), TaskScheduler.FromCurrentSynchronizationContext());
             music.Changed += delegate { Guard("music render", RenderMusic); };
-            modules = new List<IModule> { sessions, claude, codex, calendar, weather, ideas, history, music };
+            modules = new List<IModule> { sessions, claude, codex, higgsfield, calendar, weather, ideas, history, music };
             scoopInstall = Updates.InstalledWithScoop(Paths.ExeDir);
             updates = new UpdateCheck(AppVersion.Current, Clock.NowMs(), TaskScheduler.FromCurrentSynchronizationContext()) { Enabled = config.CheckUpdates };
             updates.Found += delegate
@@ -228,7 +243,10 @@ namespace Capsule
             panel.View.Music.Commanded += OnMusicCommand;
             panel.View.Music.SourceSelected += delegate(string key) { music.Select(key); };
             panel.View.RefreshAllClicked += delegate { Guard("refresh", RefreshAll); };
-            panel.View.RefreshClicked += delegate(string provider) { (provider == "codex" ? codex : claude).Refresh(); };
+            panel.View.RefreshClicked += delegate(string provider) { (provider == "codex" ? codex : provider == "higgsfield" ? higgsfield : claude).Refresh(); };
+            panel.View.HiggsfieldSignInClicked += delegate { Guard("higgsfield sign-in", higgsfieldLink.SignIn); };
+            panel.View.HiggsfieldSignInCancelled += delegate { higgsfieldLink.Cancel(); };
+            panel.View.HiggsfieldSignOutClicked += delegate { Guard("higgsfield sign-out", higgsfieldLink.SignOut); };
             panel.View.SignInClicked += SignIn;
             panel.View.IdeaSubmitted += OnIdeaSubmitted;
             panel.View.IdeaOpened += OpenIdea;
@@ -257,6 +275,7 @@ namespace Capsule
                 panel.View.ShowRings(config);
                 panel.View.ShowSettings(SecretStore.Exists(Paths.NotionSecretFile), config.NotionDatabase, config.Hotkey, config.CaptureHotkey, capture.ShortcutRegistered);
                 panel.View.ShowGoogle(calendar.Settings());
+                ShowHiggsfieldIfOpen();
                 panel.View.ShowWeatherSettings(config.WeatherPlace, config.WeatherUnits, true);
                 panel.View.ShowGitHubSettings(config.GitHubRepo);
                 panel.View.MicShortcut.Show(config.MicHotkey, micRegistered);
@@ -439,6 +458,7 @@ namespace Capsule
         {
             if (m == claude) return config.RingOn("claude");
             if (m == codex) return config.RingOn("codex");
+            if (m == higgsfield) return higgsfieldOn;   // no sign-in, no checks
             if (m == calendar) return config.RingOn("calendar");
             if (m == music) return config.RingOn("music");
             if (m == history) return config.RingOn("claude") || config.RingOn("codex");   // the Usage page opens from their tiles
@@ -730,6 +750,7 @@ namespace Capsule
             if (config.RingOn("codex") && (codex.Current.Status != "none" || codexPrompts.Count > 0)) shown.Add(codex);
             string codexActivityNow = codexPrompts.Count > 0 ? States.Waiting : codexWorking ? States.Working : null;
             List<CellModel> cells = shown.Select(m => m.Cell(m == codex ? codexActivityNow : activity, now)).ToList();
+            if (higgsfieldOn && higgsfield.Current.Status != "none") cells.Add(higgsfield.Cell(null, now));   // after Claude and Codex; no card of its own
             calendarCell = -1;
             if (config.RingOn("calendar") && calendar.Connected)   // under Claude and Codex, while there is a link or a sign-in (calendar spec §2)
             {
@@ -824,6 +845,7 @@ namespace Capsule
                 PanelHome = config.PanelHome,
                 Claude = config.RingOn("claude") ? claude.Tile(now, CultureInfo.CurrentCulture) : null,
                 Codex = config.RingOn("codex") ? codex.Tile(now, CultureInfo.CurrentCulture) : null,
+                Higgsfield = higgsfieldOn ? higgsfield.Tile(now, CultureInfo.CurrentCulture) : null,
                 Sessions = PanelSessions(now),
                 Calendar = config.RingOn("calendar") ? calendar.Tile(now, CultureInfo.CurrentCulture) : null,
                 Weather = weather.Tile(now),
@@ -1511,6 +1533,13 @@ namespace Capsule
             ShowMonthIfOpen();
         }
 
+        // The settings' Higgsfield section follows the sign-in while the settings show.
+        void ShowHiggsfieldIfOpen()
+        {
+            if (!disposed && panel.IsOpen && panel.View.ShowingSettings)
+                panel.View.ShowHiggsfield(higgsfieldLink.SignedIn, higgsfieldLink.SigningIn, higgsfieldLink.Status);
+        }
+
         // The settings' Google Calendar section follows the module while the settings show.
         void ShowGoogleIfOpen()
         {
@@ -2152,6 +2181,7 @@ namespace Capsule
             if (disposed) return;
             disposed = true;
             if (github != null) github.SetRepo("");
+            if (higgsfieldLink != null) higgsfieldLink.Cancel();   // a sign-in waiting for the browser stops listening
             foreach (DispatcherTimer timer in new[] { tick, screenCheck, openCard, closeCard, codexCheck, promptTick, musicTick, focusTick, clipRead, linkWatchEnd }) if (timer != null) timer.Stop();
             try { if (capture != null) capture.Dispose(); }
             finally { shelf.Dispose(); }

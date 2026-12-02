@@ -57,7 +57,7 @@ namespace Capsule
         string tab = HomeTab;
         readonly ComboBox panelHomeChoice = new ComboBox();
         readonly TextBlock panelHomeResult = new TextBlock();
-        readonly Border claudeTile = new Border(), codexTile = new Border(), sessionsTile = new Border(), calendarTile = new Border(), ideasTile = new Border();
+        readonly Border claudeTile = new Border(), codexTile = new Border(), higgsfieldTile = new Border(), sessionsTile = new Border(), calendarTile = new Border(), ideasTile = new Border();
         readonly Border needsYouTile = new Border();
         // Ask Claude: a prompt for a new Claude chat (Enter) or Claude Code session (Ctrl+Enter) in the Claude app.
         readonly Border askTile = new Border(), askField = new Border();
@@ -169,7 +169,7 @@ namespace Capsule
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Gap) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (int i = 0; i < 21; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
+            for (int i = 0; i < 23; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
             Place(claudeTile, 0, 0, 1);
             Place(codexTile, 0, 2, 1);
             Place(needsYouTile, 2, 0, 3);
@@ -185,10 +185,11 @@ namespace Capsule
             shelfTile.Resized += delegate { FixGaps(); RaiseResized(); };
             musicTile.Child = music;
             Place(ideasTile, 20, 0, 3);
+            Place(higgsfieldTile, 22, 0, 3);
             needsYouTile.Child = needsYou;
             needsYouTile.Visibility = Visibility.Collapsed;
-            foreach (Border tile in new[] { calendarTile, weatherTile, musicTile, focusTile, clipTile }) tile.Visibility = Visibility.Collapsed;
-            foreach (Border tile in new[] { claudeTile, codexTile, needsYouTile, askTile, sessionsTile }) tileTab[tile] = HomeTab;
+            foreach (Border tile in new[] { calendarTile, weatherTile, musicTile, focusTile, clipTile, higgsfieldTile }) tile.Visibility = Visibility.Collapsed;
+            foreach (Border tile in new[] { claudeTile, codexTile, needsYouTile, askTile, sessionsTile, higgsfieldTile }) tileTab[tile] = HomeTab;
             tileTab[calendarTile] = "calendar";
             tileTab[weatherTile] = "weather";
             tileTab[musicTile] = "music";
@@ -367,7 +368,7 @@ namespace Capsule
             month.Restyle();
             usage.Restyle();
             music.Restyle();
-            foreach (Border tile in new[] { claudeTile, codexTile, askTile, sessionsTile, calendarTile, weatherTile, musicTile, focusTile, clipTile, shelfTile, ideasTile, needsYouTile })
+            foreach (Border tile in new[] { claudeTile, codexTile, higgsfieldTile, askTile, sessionsTile, calendarTile, weatherTile, musicTile, focusTile, clipTile, shelfTile, ideasTile, needsYouTile })
             {
                 tile.CornerRadius = new CornerRadius(TileRadius);
                 tile.Padding = new Thickness(TilePad);
@@ -420,7 +421,7 @@ namespace Capsule
             shortcutText.Foreground = NotchView.Brush(Palette.Text);
             captureShortcutText.Foreground = NotchView.Brush(Palette.Text);
             if (MicShortcut != null) MicShortcut.Restyle();
-            foreach (TextBlock t in new[] { secretHint, shortcutResult, captureShortcutResult, notionResult, clientSecretHint, calendarLinkHint, builtInHint }) t.Foreground = NotchView.Brush(Palette.Secondary);
+            foreach (TextBlock t in new[] { higgsfieldResult, secretHint, shortcutResult, captureShortcutResult, notionResult, clientSecretHint, calendarLinkHint, builtInHint }) t.Foreground = NotchView.Brush(Palette.Secondary);
             googleAccount.Foreground = NotchView.Brush(Palette.Text);
             TintMusic(true);
             BuildPageButtons();   // the settings pages' pills, in the new colours
@@ -475,6 +476,8 @@ namespace Capsule
             Grid.SetColumnSpan(codexTile, claude ? 1 : 3);
             claudeTile.Child = claude ? UsageContent(m.Claude) : null;
             codexTile.Child = codex ? UsageContent(m.Codex) : null;
+            Show(higgsfieldTile, m.Higgsfield != null);
+            higgsfieldTile.Child = m.Higgsfield != null ? UsageContent(m.Higgsfield) : null;
             Show(sessionsTile, m.Sessions != null);
             sessionsTile.Child = m.Sessions != null ? SessionsContent(m.Sessions) : null;
             Show(calendarTile, m.Calendar != null);
@@ -792,6 +795,7 @@ namespace Capsule
             connectionsPage.Children.Add(Connection("google", "Google Calendar", BuildGoogle()));
             connectionsPage.Children.Add(Connection("weather", "Weather", BuildWeatherSettings()));
             connectionsPage.Children.Add(Connection("github", "GitHub checks", BuildGitHubSettings()));
+            connectionsPage.Children.Add(Connection("higgsfield", "Higgsfield credits", BuildHiggsfield()));
 
             var notion = new StackPanel { Margin = new Thickness(Pad + 4, 0, Pad + 4, 0) };
             notion.Children.Add(Section("Ideas → Notion"));
@@ -1248,6 +1252,50 @@ namespace Capsule
         public TextBox ClientIdBox { get { return clientIdBox; } }
         public PasswordBox ClientSecretBox { get { return clientSecretBox; } }
         public PasswordBox CalendarLinkBox { get { return calendarLinkBox; } }
+
+        // ---- Higgsfield credits: the MCP server's balance tool, behind a sign-in in the browser ----
+
+        public event Action HiggsfieldSignInClicked, HiggsfieldSignInCancelled, HiggsfieldSignOutClicked;
+
+        readonly Border higgsfieldButtonHost = new Border { HorizontalAlignment = HorizontalAlignment.Left };
+        readonly TextBlock higgsfieldResult = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        bool higgsfieldSignedIn, higgsfieldSigningIn;
+        string higgsfieldStatus = "";
+
+        StackPanel BuildHiggsfield()
+        {
+            var h = new StackPanel { Margin = new Thickness(Pad + 4, 0, Pad + 4, 6) };
+            h.Children.Add(Section("Higgsfield credits"));
+            TextBlock about = Hint("Shows the credits left on your Higgsfield plan, read from Higgsfield's MCP server with your own account. Higgsfield opens in your browser to sign in; Capsule never sees your password.");
+            about.Margin = new Thickness(0, 0, 0, 8);
+            h.Children.Add(about);
+            h.Children.Add(higgsfieldButtonHost);
+            higgsfieldResult.Foreground = NotchView.Brush(Palette.Secondary);
+            h.Children.Add(higgsfieldResult);
+            RenderHiggsfield();
+            return h;
+        }
+
+        public void ShowHiggsfield(bool signedIn, bool signingIn, string status)
+        {
+            higgsfieldSignedIn = signedIn;
+            higgsfieldSigningIn = signingIn;
+            higgsfieldStatus = status ?? "";
+            RenderHiggsfield();
+        }
+
+        void RenderHiggsfield()
+        {
+            higgsfieldButtonHost.Child = higgsfieldSigningIn
+                ? PillButton("Cancel", delegate { if (HiggsfieldSignInCancelled != null) HiggsfieldSignInCancelled(); })
+                : higgsfieldSignedIn
+                    ? PillButton("Sign out", delegate { if (HiggsfieldSignOutClicked != null) HiggsfieldSignOutClicked(); })
+                    : PillButton("Sign in to Higgsfield", delegate { if (HiggsfieldSignInClicked != null) HiggsfieldSignInClicked(); });
+            higgsfieldResult.Text = higgsfieldStatus != "" ? higgsfieldStatus : higgsfieldSignedIn ? "Signed in. The Higgsfield tile is on the Home tab." : "";
+            higgsfieldResult.Visibility = higgsfieldResult.Text != "" ? Visibility.Visible : Visibility.Collapsed;
+            SetConnectionStatus("higgsfield", higgsfieldSignedIn ? "Connected" : "");
+            RaiseResized();
+        }
 
         StackPanel BuildGoogle()
         {

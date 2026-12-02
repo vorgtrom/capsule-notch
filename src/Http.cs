@@ -15,6 +15,7 @@ namespace Capsule
         public string Error = "";        // why no response arrived, e.g. "Timeout" or "NameResolutionFailure"
         public string ETag = "", Link = "", RateLimitRemaining = "", RateLimitReset = "";
         public bool Truncated;           // the body was longer than the caller's limit, and was cut there
+        public string McpSession = "";   // an MCP server's Mcp-Session-Id header
     }
 
     // HTTP requests that never throw. HTTPS goes through Windows (SChannel), so it trusts what Windows trusts,
@@ -106,6 +107,7 @@ namespace Capsule
             result.Link = response.Headers["Link"] ?? "";
             result.RateLimitRemaining = response.Headers["X-RateLimit-Remaining"] ?? "";
             result.RateLimitReset = response.Headers["X-RateLimit-Reset"] ?? "";
+            result.McpSession = response.Headers["Mcp-Session-Id"] ?? "";
         }
 
         // Retry-After as seconds, whether it is given as a number or an HTTP date. 0 when absent or unreadable.

@@ -53,6 +53,7 @@ namespace Capsule
             Run("Readings", ReadingsTests.Run);
             Run("ClaudeUsage", ClaudeUsageTests.Run);
             Run("CodexUsage", CodexUsageTests.Run);
+            Run("Higgsfield", HiggsfieldTests.Run);
             Run("CodexActivity", CodexActivityTests.Run);
             Run("Sessions", SessionsTests.Run);
             Run("NotchView", NotchViewTests.Run);

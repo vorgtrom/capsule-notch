@@ -38,6 +38,7 @@ namespace Capsule
         public static string GoogleTokenFile { get { return Path.Combine(DataDir, "google-token.bin"); } }
         public static string GoogleClientSecretFile { get { return Path.Combine(DataDir, "google-client-secret.bin"); } }
         public static string GoogleLinkFile { get { return Path.Combine(DataDir, "google-calendar-link.bin"); } }
+        public static string HiggsfieldTokenFile { get { return Path.Combine(DataDir, "higgsfield-token.bin"); } }
         public static string IdeasQueueFile { get { return Path.Combine(DataDir, "ideas-queue.json"); } }
         public static string UsageHistoryFile { get { return Path.Combine(DataDir, "usage-history.json"); } }
         public static string UsageDetailFile { get { return Path.Combine(DataDir, "usage-detail.json"); } }

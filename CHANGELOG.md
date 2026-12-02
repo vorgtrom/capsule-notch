@@ -5,6 +5,9 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Higgsfield credits.** Sign in to Higgsfield under Settings → Connections and the panel's Home tab gets a tile with
+  the credits left on your plan, read from Higgsfield's MCP server with your own account (no API key). When its
+  balance tool gives the monthly allowance, the tile also shows how much of the month is used and when it renews.
 - **A tidier sessions list.** One row per session: a dot for its state, the project, one line of what it needs or did
   last, and its context as a thin bar. Your prompt, the model, tokens and cache moved into the row's hover tip. Click
   a waiting session in the panel to answer it, and finished ones fold into one line.

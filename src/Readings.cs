@@ -27,6 +27,7 @@ namespace Capsule
         public bool FromLogs;             // Codex numbers read from its session logs
         public bool LastCheckFailed;
         public string Note = "";          // what went wrong, for the card's footer
+        public string Summary = "";       // Higgsfield: the credits left, as shown ("1,240")
 
         public LimitWindow Headline { get { return Windows.FirstOrDefault(w => w.Id == HeadlineId); } }
         public LimitWindow DisplayWindow { get { return Windows.OrderByDescending(w => w.Used).ThenBy(w => w.Id == HeadlineId ? 0 : 1).FirstOrDefault(); } }
@@ -56,6 +57,7 @@ namespace Capsule
             d["from_logs"] = FromLogs;
             d["last_check_failed"] = LastCheckFailed;
             d["note"] = Note;
+            d["summary"] = Summary;
             var windows = new List<object>();
             foreach (LimitWindow w in Windows)
             {
@@ -84,6 +86,7 @@ namespace Capsule
             r.FromLogs = Json.Get(o, "from_logs") as bool? ?? false;
             r.LastCheckFailed = Json.Get(o, "last_check_failed") as bool? ?? false;
             r.Note = Json.Str(Json.Get(o, "note")) ?? "";
+            r.Summary = Json.Str(Json.Get(o, "summary")) ?? "";
             foreach (object item in Json.Arr(Json.Get(o, "windows")) ?? new object[0])
             {
                 var w = new LimitWindow();

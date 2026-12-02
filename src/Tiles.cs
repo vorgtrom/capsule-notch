@@ -10,6 +10,7 @@ namespace Capsule
         public string PanelHome = "default";
         public UsageTile Claude;
         public UsageTile Codex;
+        public UsageTile Higgsfield;    // null until signed in to Higgsfield in the settings
         public SessionsTile Sessions;   // null while Claude is off
         public CalendarTile Calendar;
         public WeatherTile Weather;
@@ -47,8 +48,9 @@ namespace Capsule
         {
             var t = new UsageTile();
             t.Provider = r.Provider;
-            t.Title = r.Provider == "codex" ? "Codex" : "Claude";
+            t.Title = r.Provider == "codex" ? "Codex" : r.Provider == "higgsfield" ? "Higgsfield" : "Claude";
             t.Plan = r.Plan;
+            if (r.Provider == "higgsfield") return Credits(t, r, now, culture);
             if (r.Status == "signin")
             {
                 t.SignIn = r.Provider == "claude";
@@ -74,6 +76,34 @@ namespace Capsule
             t.Note = r.Note;
             if (r.DataAtMs > 0) t.Freshness = (r.FromLogs ? "Logs" : r.LastCheckFailed ? "Cached API" : "API") + " · " + Format.Ago(r.DataAtMs, now);
             t.Dimmed = r.IsDimmed(now);
+            return t;
+        }
+
+        // Higgsfield: the credits left, big; under it the month's use, when the balance tool gave the allowance.
+        static UsageTile Credits(UsageTile t, Reading r, long now, CultureInfo culture)
+        {
+            if (r.Summary == "")
+            {
+                t.Note = r.Status == "signin" || r.Status == "error" ? r.Note : "Checking…";
+                if (t.Note == "") t.Note = "Checking…";
+                return t;
+            }
+            t.Percent = r.Summary + " credits left";
+            LimitWindow w = r.Headline ?? (r.Windows.Count > 0 ? r.Windows[0] : null);
+            if (w != null)
+            {
+                t.WindowLabel = w.Label;
+                if (w.Id == "monthly")
+                {
+                    t.ShowBar = true;
+                    t.Used = w.Used;
+                    t.Color = Palette.ForUsed(w.Used);
+                }
+                t.ResetText = Format.ResetText(w.ResetsAtMs, now, culture);
+            }
+            t.Note = r.LastCheckFailed ? r.Note : "";
+            if (r.DataAtMs > 0) t.Freshness = (r.LastCheckFailed ? "Cached" : "MCP") + " · " + Format.Ago(r.DataAtMs, now);
+            t.Dimmed = r.LastCheckFailed && now - r.DataAtMs > 10 * 60 * 1000;
             return t;
         }
     }

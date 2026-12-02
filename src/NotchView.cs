@@ -103,6 +103,13 @@ namespace Capsule
             }
             LimitWindow headline = r.DisplayWindow;
             c.Text = Format.Percent(headline);
+            // Higgsfield with no monthly allowance known: no arc, just the credits left, short enough for the ring.
+            if (r.Provider == "higgsfield" && (headline == null || headline.Id != "monthly"))
+            {
+                c.Text = r.Summary == "" ? "–" : HiggsfieldUsage.Short(r.Summary);
+                c.Dimmed = r.IsDimmed(now);
+                return c;
+            }
             if (headline != null)
             {
                 c.ShowArc = true;

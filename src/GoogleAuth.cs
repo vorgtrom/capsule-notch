@@ -172,6 +172,9 @@ namespace Capsule
         volatile bool cancelled;
         bool stopped;
 
+        // What the tab says once the sign-in worked: the service's name is the caller's to set.
+        public string DoneMessage = DonePage;
+
         public LoopbackCallback()
         {
             listener = new TcpListener(IPAddress.Loopback, 0);   // port 0: Windows picks a free one
@@ -251,7 +254,7 @@ namespace Capsule
                         string safe = GoogleOAuth.SafeCode(error);
                         return new CallbackResult { Error = safe != "" ? safe : "unknown" };
                     }
-                    Respond(stream, 200, DonePage);
+                    Respond(stream, 200, DoneMessage);
                     return new CallbackResult { Code = code };
                 }
                 catch (Exception) { return null; }   // a connection that broke or said nothing in time
