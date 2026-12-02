@@ -49,7 +49,8 @@ namespace Capsule
         {
             TestRunner.Check(Logos.Claude.Bounds.Width > 20 && Logos.Claude.Bounds.Width <= 24.01, "the Claude mark fills its 24-unit box");
             TestRunner.Check(Logos.OpenAI.Bounds.Height > 20, "the OpenAI mark parses");
-            TestRunner.Check(Logos.For("codex") == Logos.OpenAI && Logos.For("claude") == Logos.Claude, "marks by provider");
+            TestRunner.Check(Logos.Higgsfield.IsFrozen && Logos.Higgsfield.Bounds.Width == 20 && Logos.Higgsfield.Bounds.Height > 18, "the official Higgsfield mark parses and is frozen");
+            TestRunner.Check(Logos.For("codex") == Logos.OpenAI && Logos.For("claude") == Logos.Claude && Logos.For("higgsfield") == Logos.Higgsfield, "marks by provider");
         }
 
         static void SizesFollowTheCellCount()
