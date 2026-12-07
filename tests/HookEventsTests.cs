@@ -66,6 +66,8 @@ namespace Capsule
             TestRunner.Eq(500L, same.Since, "since kept");
             TestRunner.Eq(2000L, same.At, "at moves");
             TestRunner.Eq("proj", same.Project, "project kept when the event has no cwd");
+            SessionStatus moved = HookEvents.Next(prev, HookEvents.Map("PostToolUse", null, "Read", null), "s1", "PostToolUse", "B11", 2500);
+            TestRunner.Eq(prev.Project, moved.Project, "a session keeps the name of the folder it started in when Claude moves into a subfolder");
             SessionStatus changed = HookEvents.Next(prev, HookEvents.Map("Stop", null, null, null), "s1", "Stop", "proj", 3000);
             TestRunner.Eq(3000L, changed.Since, "since resets on a new state");
         }
