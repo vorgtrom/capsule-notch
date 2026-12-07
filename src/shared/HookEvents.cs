@@ -202,7 +202,9 @@ namespace Capsule
             s.Event = eventName;
             s.Reason = outcome.Reason;
             s.At = now;
-            s.Project = !string.IsNullOrEmpty(project) ? project : (existing != null ? existing.Project : "");
+            // The session keeps the name of the folder it started in. Claude can cd into a subfolder later ("test_take\B11"),
+            // and each event carries that folder, which would rename the session after it.
+            s.Project = existing != null && existing.Project != "" ? existing.Project : (project ?? "");
             s.Since = existing != null && existing.State == outcome.State ? existing.Since : now;
             s.Prompt = existing != null ? existing.Prompt : "";
             s.Activity = existing != null ? existing.Activity : "";
