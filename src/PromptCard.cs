@@ -41,6 +41,7 @@ namespace Capsule
         public string Countdown = "";     // "Goes to Claude in 45 s"
         public string WhatFull = "";      // a command's whole text, for the summary's tooltip
         public bool WhatCut;              // the summary is shorter than the command
+        public string Risk = "";          // why the command is risky ("deletes files and folders without asking"), or ""
         public bool CanAlwaysAllow;
         public string AlwaysAllowTip = "";
         public const string AlwaysAllowText = "Always allow", AllowAllEditsText = "Allow all edits";
@@ -88,6 +89,7 @@ namespace Capsule
                 m.What = Summary(r, out cut);
                 m.WhatCut = cut;
                 if (IsCommand(r)) m.WhatFull = Shorten(Text(r, "command"), MaxFull);
+                m.Risk = CommandRisk.Check(IsCommand(r) ? Text(r, "command") : m.What);
                 BuildPreview(m, r);
                 m.CanAlwaysAllow = r.Rules.Count > 0;
                 if (m.CanAlwaysAllow)

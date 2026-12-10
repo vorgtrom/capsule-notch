@@ -5,6 +5,13 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Risky commands are flagged.** An approval for something like `rm -rf`, `git push --force`, `git reset --hard`,
+  `sudo` or a script piped from the internet shows a red "Risky" line saying why, and a red rim round the command.
+- **Join meetings from the capsule.** Events with a Meet, Zoom, Teams or Webex link get a Join button on the Calendar
+  tile, and a pill a minute before they start that joins on a click.
+- **Mic and camera light.** An amber ring while any app uses your microphone or camera; hover it to see which.
+- **Hide from screen sharing.** A Settings switch keeps the panel, cards and news out of screen shares, recordings
+  and screenshots.
 - **Higgsfield credits.** Sign in to Higgsfield under Settings → Connections and the panel's Home tab gets a tile with
   the credits left on your plan, read from Higgsfield's MCP server with your own account (no API key). When its
   balance tool gives the monthly allowance, the tile also shows how much of the month is used and when it renews.

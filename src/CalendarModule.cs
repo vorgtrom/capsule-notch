@@ -1417,6 +1417,12 @@ namespace Capsule
         public CalendarCardModel Card(long now, CultureInfo culture) { return CalendarDay.Card(snap, now, Zone(), culture); }
         public CalendarTile Tile(long now, CultureInfo culture) { return CalendarDay.Tile(snap, now, Zone(), culture); }
 
+        // The next video meeting starting within withinMs from now, or null.
+        public CalendarEvent MeetingStarting(long now, long withinMs)
+        {
+            return snap.Events.Where(e => !e.AllDay && e.JoinUrl != "" && e.StartMs > now && e.StartMs - now <= withinMs).OrderBy(e => e.StartMs).FirstOrDefault();
+        }
+
         // The settings' section: the client, the account, and a check box per calendar.
         public GoogleSettings Settings()
         {

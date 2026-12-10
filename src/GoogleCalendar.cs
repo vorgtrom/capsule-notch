@@ -27,6 +27,7 @@ namespace Capsule
         public long StartMs, EndMs;      // timed events: UTC milliseconds, whatever time zone they were written in
         public DateTime StartDay, EndDay; // all-day events: their dates, the end exclusive, as Google gives them
         public bool Editable;             // the user's own, in a calendar they can change: Capsule offers to edit or delete it
+        public string JoinUrl = "";       // a video meeting's join link (MeetingLink), or ""
     }
 
     // One request to the Calendar API, as tests see it.
@@ -227,6 +228,12 @@ namespace Capsule
             };
             string title = (Json.Str(Json.Get(item, "summary")) ?? "").Trim();
             e.Title = title != "" ? title : NoTitle;
+            string video = null;
+            object[] entries = Json.Arr(Json.Get(item, "conferenceData", "entryPoints"));
+            if (entries != null)
+                foreach (object entry in entries)
+                    if (Json.Str(Json.Get(entry, "entryPointType")) == "video") { video = Json.Str(Json.Get(entry, "uri")); break; }
+            e.JoinUrl = MeetingLink.Find(Json.Str(Json.Get(item, "hangoutLink")), video, Json.Str(Json.Get(item, "location")), Json.Str(Json.Get(item, "description")));
             string startTime = Json.Str(Json.Get(item, "start", "dateTime"));
             string startDate = Json.Str(Json.Get(item, "start", "date"));
             if (startTime != null)

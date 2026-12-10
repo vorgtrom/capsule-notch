@@ -428,7 +428,7 @@ namespace Capsule
             var events = new List<CalendarEvent>
             {
                 new CalendarEvent { Title = "Offsite planning", AllDay = true, StartDay = today, EndDay = today.AddDays(1), Color = "#16a765" },
-                new CalendarEvent { Title = "Design review", StartMs = now - 20 * Minute, EndMs = now + 25 * Minute, Color = "#9fe1e7" },
+                new CalendarEvent { Title = "Design review", StartMs = now - 20 * Minute, EndMs = now + 25 * Minute, Color = "#9fe1e7", JoinUrl = "https://meet.google.com/abc-defg-hij" },
                 new CalendarEvent { Title = "1:1 with Sam", StartMs = now + 60 * Minute, EndMs = now + 90 * Minute, Color = "#9fe1e7" },
                 new CalendarEvent { Title = "Quarterly planning with the whole product and design group", StartMs = now + 150 * Minute, EndMs = now + 210 * Minute, Color = "#9fe1e7" },
                 new CalendarEvent { Title = "Standup", StartMs = now + 24 * 60 * Minute, EndMs = now + 24 * 60 * Minute + 15 * Minute, Color = "#9fe1e7" },
@@ -511,6 +511,9 @@ namespace Capsule
             bash.ToolInput["command"] = "npm test -- --watchAll=false --coverage --reporters=default --reporters=jest-junit && npm run build";
             bash.Rules.Add("Bash(npm test:*)");
             samples["approval"] = PromptCardModel.From(new HeldPrompt { Request = bash }, 3, 45000);
+            var risky = new PromptRequest { SessionId = "a", ToolName = "Bash", Project = "confetti", Cwd = @"C:\work\confetti" };
+            risky.ToolInput["command"] = "git reset --hard origin/main && git clean -fdx";
+            samples["approval-risky"] = PromptCardModel.From(new HeldPrompt { Request = risky }, 3, 45000);
             var edit = new PromptRequest { SessionId = "b", ToolName = "Edit", Project = "website", Cwd = @"C:\work\website" };
             edit.ToolInput["file_path"] = @"C:\work\website\src\auth\middleware.ts";
             edit.ToolInput["old_string"] = "const verify = (token) =>\n  jwt.verify(token);";
