@@ -1777,6 +1777,28 @@ namespace Capsule
 
         // The Calendar tile (calendar spec §2): today's events, then tomorrow's under its label, or a hint; the last list
         // dims when it is old and Google can't be reached, with why. Connected, its month button opens the month page.
+        public event Action<string> JoinClicked;   // a meeting's join link
+
+        public const long JoinEarlyMs = 10 * 60 * 1000;   // Join shows from ten minutes before a meeting until it ends
+
+        // A Calendar tile row, with Join beside a video meeting that is on or about to start.
+        UIElement EventWithJoin(CalendarRow row)
+        {
+            Border line = CardView.EventLine(row);
+            long now = Clock.NowMs();
+            bool soon = now <= row.EndMs && row.StartMs - now <= JoinEarlyMs;
+            if (row.JoinUrl == "" || !(row.Current || soon)) return line;
+            var grid = new DockPanel { LastChildFill = true };
+            string url = row.JoinUrl;
+            Border join = PillButton("Join", delegate { if (JoinClicked != null) JoinClicked(url); });
+            join.ToolTip = "Join on " + MeetingLink.Service(url);
+            join.Margin = new Thickness(6, 1, 0, 1);
+            DockPanel.SetDock(join, Dock.Right);
+            grid.Children.Add(join);
+            grid.Children.Add(line);
+            return grid;
+        }
+
         UIElement CalendarContent(CalendarTile t)
         {
             var box = new StackPanel();
@@ -1796,7 +1818,7 @@ namespace Capsule
             if (t.Hint != "") box.Children.Add(CardView.Wrap(CardView.MakeText(t.Hint, 12, Palette.Secondary, FontWeights.Normal)));
             var rows = new StackPanel();
             if (t.Dimmed) rows.Opacity = 0.45;
-            foreach (CalendarRow row in t.Today) rows.Children.Add(CardView.EventLine(row));
+            foreach (CalendarRow row in t.Today) rows.Children.Add(EventWithJoin(row));
             if (t.Tomorrow.Count > 0)
             {
                 TextBlock tomorrow = CardView.MakeText("Tomorrow", 11, Palette.Secondary, FontWeights.SemiBold);
@@ -2105,6 +2127,10 @@ namespace Capsule
             capsuleBox.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
             bool finished = c.FinishedAlerts;
             capsuleBox.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
+            bool device = c.DeviceLight;
+            capsuleBox.Children.Add(SwitchRow("Show when the mic or camera is in use", device, true, "A ring while any app is using them, as Windows records it", delegate { if (OptionToggled != null) OptionToggled("device_light", !device); }));
+            bool hide = c.HideFromCapture;
+            capsuleBox.Children.Add(SwitchRow("Hide from screen sharing", hide, true, "The panel, cards and news stay out of screen shares, recordings and screenshots", delegate { if (OptionToggled != null) OptionToggled("hide_from_capture", !hide); }));
             bool clip = c.ClipboardHistory;
             capsuleBox.Children.Add(SwitchRow("Clipboard history", clip, true, "The last 25 copies, in memory only", delegate { if (ClipboardToggled != null) ClipboardToggled(!clip); }));
             if (c.RingOn("focus"))

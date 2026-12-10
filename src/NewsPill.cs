@@ -64,6 +64,12 @@ namespace Capsule
             Content = surface;
             fold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ShowMs) };
             fold.Tick += delegate { fold.Stop(); Fold(); };
+            MouseLeftButtonUp += delegate
+            {
+                Action run = click;
+                Dismiss();
+                if (run != null) run();
+            };
             SourceInitialized += delegate
             {
                 hwnd = new WindowInteropHelper(this).Handle;
@@ -71,10 +77,14 @@ namespace Capsule
             };
         }
 
+        Action click;   // what a click does, when this news has an action (a meeting's Join); otherwise clicks go through
+
         // Unfolds beside `cell` (a ring's rect on screen, as NotchWindow.CellScreenRect gives it), toward the screen's middle.
-        public void Show(string icon, string heading, string more, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void Show(string icon, string heading, string more, RECT cell, bool leftEdge, MonitorInfo monitor, Action action = null, int showMs = ShowMs)
         {
             if (monitor == null) return;
+            click = action;
+            fold.Interval = TimeSpan.FromMilliseconds(showMs);
             Fill(icon, heading, more);
             fold.Stop();
             new WindowInteropHelper(this).EnsureHandle();
@@ -87,6 +97,9 @@ namespace Capsule
             int y = (cell.Top + cell.Bottom) / 2 - height / 2;
             surface.RenderTransformOrigin = new Point(leftEdge ? 0 : 1, 0.5);   // it grows out of the capsule's side
             if (!IsVisible) Show();
+            // Clickable only while it carries an action; otherwise the pill lets clicks through to what is under it.
+            if (click != null) { Native.RemoveExStyle(hwnd, Native.WS_EX_TRANSPARENT); IsHitTestVisible = true; Cursor = System.Windows.Input.Cursors.Hand; }
+            else { Native.AddExStyle(hwnd, Native.WS_EX_TRANSPARENT); IsHitTestVisible = false; }
             Native.MovePair(hwnd, IntPtr.Zero, x, y, width, height);
             Animate(1, CardMotion.OpenMs);
             fold.Start();

@@ -26,6 +26,8 @@ namespace Capsule
         public bool FinishedAlerts;
         public bool RenewClaudeSignIn = true;
         public bool SlimCapsule;   // a thin line on the screen edge until the pointer comes to it
+        public bool HideFromCapture;      // the panel, cards and news stay out of screen shares, recordings and screenshots
+        public bool DeviceLight = true;   // a ring while an app uses the microphone or camera
         public bool CodexTrustPending;
         public long LastCodexRequestMs;
         public bool Sounds = true;           // a short sound when a session needs you or finishes
@@ -87,6 +89,8 @@ namespace Capsule
             c.Sounds = Json.Get(o, "sounds") as bool? ?? true;
             c.RenewClaudeSignIn = Json.Get(o, "renew_claude_sign_in") as bool? ?? true;
             c.SlimCapsule = Json.Get(o, "slim_capsule") as bool? ?? false;
+            c.HideFromCapture = Json.Get(o, "hide_from_capture") as bool? ?? false;
+            c.DeviceLight = Json.Get(o, "device_light") as bool? ?? true;
             c.CodexTrustPending = Json.Get(o, "codex_trust_pending") as bool? ?? false;
             double? lastCodexRequest = Json.Num(Json.Get(o, "last_codex_request_ms"));
             if (lastCodexRequest > 0 && lastCodexRequest < long.MaxValue)
@@ -138,6 +142,8 @@ namespace Capsule
             d["sounds"] = Sounds;
             d["renew_claude_sign_in"] = RenewClaudeSignIn;
             d["slim_capsule"] = SlimCapsule;
+            d["hide_from_capture"] = HideFromCapture;
+            d["device_light"] = DeviceLight;
             d["codex_trust_pending"] = CodexTrustPending;
             d["last_codex_request_ms"] = LastCodexRequestMs;
             d["google_client_id"] = GoogleClientId;

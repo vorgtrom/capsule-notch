@@ -80,6 +80,16 @@ namespace Capsule
         public static bool GiveForegroundTo(IntPtr window) { return window != IntPtr.Zero && IsWindow(window) && SetForegroundWindow(window); }
 
         public static void AddExStyle(IntPtr hwnd, int bits) { SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | bits); }
+        [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+        const uint WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
+
+        // Keeps a window out of screen shares, recordings and screenshots (Windows 10 2004 and later), or lets it back in.
+        // False where Windows can't.
+        public static bool ExcludeFromCapture(IntPtr hwnd, bool exclude)
+        {
+            return hwnd != IntPtr.Zero && SetWindowDisplayAffinity(hwnd, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+        }
+
         public static void RemoveExStyle(IntPtr hwnd, int bits) { SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) & ~bits); }
         public static bool HasExStyle(IntPtr hwnd, int bits) { return (GetWindowLong(hwnd, GWL_EXSTYLE) & bits) == bits; }
 

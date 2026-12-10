@@ -133,6 +133,10 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
 - **Slim capsule** (Settings, off by default) turns the capsule into a thin line on the screen edge until you point at
   it. It stays full while something waits on you, the mic is muted, or its card or the panel is open.
 - It hides while a fullscreen app covers its screen, such as a game, a video or a presentation.
+- **Mic and camera light.** While any app is using your microphone or camera, the capsule shows an amber ring (Mic or
+  Cam), as Windows records it. Hover it to see which apps. Switch it off in Settings.
+- **Hide from screen sharing** (Settings, off by default) keeps the panel, the cards and the news out of screen shares,
+  recordings and screenshots, so your prompts and project names don't show on a call. The rings stay visible.
 
 **Settings (⚙ in the panel)** has three pages:
 - **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Limit alerts, Notify when long
@@ -218,6 +222,10 @@ what Claude is asking:
 - **A command** ("Claude wants to run a command"): what it wants to run, and **Allow once**, **Always allow**, **Deny**
   or **Answer in Claude**. **Always allow** only appears when Claude Code itself suggests a rule that Capsule can show
   completely. Hover the command or **Always allow** to read its full text.
+  - **Risky commands** get a red line and a red rim, saying why: deleting files and folders without asking
+    (`rm -rf`, `Remove-Item -Recurse -Force`), force-pushing, `git reset --hard` or `git clean`, dropping a database
+    table, running as administrator, running a script straight from the internet, wiping a disk, editing the registry,
+    or shutting down. It's a second look, not a block: approving is still up to you.
 - **A question:** Claude's options as buttons (checkboxes when you can pick several), one question at a time, with
   **Other…** to type your own answer, then **Next** or **Send**.
 - **A file edit** ("Claude wants to edit a file"): the file and the change line by line, what's taken out on red and
@@ -340,6 +348,10 @@ With a calendar connected, the capsule gets a third cell:
 
 Hover it for the rest of today and tomorrow's first three events, plus Google Tasks due those days when you're signed
 in. The panel's Calendar tile shows the same.
+
+**Video meetings.** When an event has a Google Meet, Zoom, Teams or Webex link (in its conference details, location or
+notes), the Calendar tile shows **Join** beside it from ten minutes before it starts until it ends. A minute before it
+starts, a pill beside the calendar ring shows its title; click it to join.
 
 | Hover the calendar | The month page |
 |:---:|:---:|

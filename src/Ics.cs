@@ -536,7 +536,13 @@ namespace Capsule
                     rule = null;
                 }
                 if (IsDate(start)) AllDay(e, start, rule, title, uid, skipDays, fromMs, toMs, pcZone, result);
-                else Timed(e, start, rule, title, uid, skip, isOverride, zones, floating, fromMs, toMs, result);
+                else
+                {
+                    int before = result.Events.Count;
+                    Timed(e, start, rule, title, uid, skip, isOverride, zones, floating, fromMs, toMs, result);
+                    string join = MeetingLink.Find(e.Value("X-GOOGLE-CONFERENCE"), IcsParser.Text(e.Value("LOCATION")), IcsParser.Text(e.Value("DESCRIPTION")));
+                    for (int i = before; i < result.Events.Count; i++) result.Events[i].JoinUrl = join;
+                }
             }
             result.Events = result.Events.OrderBy(x => x.AllDay ? 0 : 1).ThenBy(x => x.StartMs).ThenBy(x => x.StartDay).ToList();
             return result;

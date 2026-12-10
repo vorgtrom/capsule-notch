@@ -120,7 +120,7 @@ namespace Capsule
         {
             if (a.Id != b.Id || a.Provider != b.Provider || a.Step != b.Step || a.Kind != b.Kind) return false;
             if (a.Detail != b.Detail || a.DetailFull != b.DetailFull || a.ProjectFull != b.ProjectFull) return false;
-            if (a.Title != b.Title || a.What != b.What || a.Project != b.Project || a.WhatFull != b.WhatFull || a.WhatCut != b.WhatCut) return false;
+            if (a.Title != b.Title || a.What != b.What || a.Project != b.Project || a.WhatFull != b.WhatFull || a.WhatCut != b.WhatCut || a.Risk != b.Risk) return false;
             if (a.CanAlwaysAllow != b.CanAlwaysAllow || a.AlwaysAllowLabel != b.AlwaysAllowLabel || a.AlwaysAllowTip != b.AlwaysAllowTip || a.AlwaysAllowAlso != b.AlwaysAllowAlso) return false;
             if (a.Header != b.Header || a.QuestionText != b.QuestionText || a.MultiSelect != b.MultiSelect) return false;
             if (a.OtherOpen != b.OtherOpen || a.OtherText != b.OtherText || a.IsLast != b.IsLast || a.CanAdvance != b.CanAdvance) return false;
@@ -287,6 +287,18 @@ namespace Capsule
                         ToolTipService.SetShowDuration(e, 60000);
                         ToolTipService.SetInitialShowDelay(e, 300);
                     }
+                }
+                if (m.Risk != "")
+                {
+                    // A red line above the command, and a red rim round it: worth a second look before Allow.
+                    var warn = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
+                    warn.Children.Add(new TextBlock { Text = "\uE7BA", FontFamily = new FontFamily(PanelView.IconFont), FontSize = 12,
+                        Foreground = NotchView.Brush(Palette.Red), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+                    warn.Children.Add(CardView.MakeText("Risky: " + m.Risk, 12, Palette.Red, FontWeights.SemiBold));
+                    System.Windows.Automation.AutomationProperties.SetName(warn, "Risky: " + m.Risk);
+                    Children.Add(warn);
+                    what.BorderBrush = NotchView.Brush(Palette.Red);
+                    what.BorderThickness = new Thickness(1);
                 }
                 Children.Add(what);
                 if (m.FileNote != "")

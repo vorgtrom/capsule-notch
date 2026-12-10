@@ -25,6 +25,8 @@ namespace Capsule
         public string Title = "";
         public string Color = GoogleCalendarClient.DefaultColor;
         public bool Current;            // the event happening now: highlighted
+        public string JoinUrl = "";     // its video meeting's link, offered as Join while it's on or about to start
+        public long StartMs, EndMs;
         // The month page only: the event's ids, whether it may be edited (the user's own, on one day) or deleted (the
         // user's own), and its times for the edit form.
         public string Id = "", CalendarId = "";
@@ -246,7 +248,7 @@ namespace Capsule
 
         static CalendarRow Row(CalendarEvent e, bool current, TimeZoneInfo zone, CultureInfo culture)
         {
-            return new CalendarRow { Time = Range(e, zone, culture), Title = e.Title, Color = e.Color, Current = current };
+            return new CalendarRow { Time = Range(e, zone, culture), Title = e.Title, Color = e.Color, Current = current, JoinUrl = e.AllDay ? "" : e.JoinUrl, StartMs = e.StartMs, EndMs = e.EndMs };
         }
 
         static bool OnDay(CalendarEvent e, DateTime day) { return e.StartDay <= day && day < e.EndDay; }

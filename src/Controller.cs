@@ -287,6 +287,7 @@ namespace Capsule
                 catch (Exception) { return false; }
             };
             panel.View.OptionToggled += (name, on) => Guard("settings", delegate { OnOptionToggled(name, on); });
+            panel.View.JoinClicked += url => Guard("join", delegate { OpenJoin(url); });
             panel.View.SessionClicked += id => Guard("session", delegate { OpenSessionRequest(id); });
             panel.View.MicShortcut.Chosen += delegate(string text) { Guard("mic shortcut", delegate { OnMicShortcutChosen(text); }); };
             panel.View.NotionSaved += OnNotionSaved;
@@ -369,6 +370,7 @@ namespace Capsule
             micKey = new GlobalHotkey();
             micKey.Pressed += delegate { Guard("mic", ToggleMic); };
             micRegistered = RegisterMicShortcut(config.MicHotkey);
+            Guard("capture privacy", ApplyCapturePrivacy);
             if (!micRegistered) tray.Balloon("Capsule", config.MicHotkey + " is already used by another app. Pick another mute shortcut in Capsule's settings (⚙ in the panel).");
             if (sessions.HooksConnected && HookSetup.NeedsUpdate(Paths.ClaudeSettings))
             {
@@ -559,6 +561,7 @@ namespace Capsule
 
         void Tick()
         {
+            Guard("meeting heads-up", MeetingHeadsUp);
             if (refreshHooks)
             {
                 try
@@ -773,6 +776,15 @@ namespace Capsule
             if (SystemVolume.TryReadMic(out micMuted) && micMuted)   // read every time: Windows or another app may have changed it
                 cells.Add(new CellModel { Provider = "mic", Glyph = MicOffGlyph, Text = "Muted", ShowArc = true, Used = 100, ArcColor = Palette.Red });
             else micMuted = false;
+            deviceCell = -1;
+            deviceNow = config.DeviceLight ? DeviceUse.Read() : new DeviceUse.Now();
+            if (deviceNow.Any)
+            {
+                // An amber ring while an app is using the mic or camera; hover it for which.
+                deviceCell = cells.Count;
+                bool camera = deviceNow.Camera.Count > 0;
+                cells.Add(new CellModel { Provider = "device", Glyph = camera ? VideoGlyph : MicGlyph, Text = camera ? "Cam" : "Mic", ShowArc = true, Used = 100, ArcColor = Palette.Amber });
+            }
             attention = micMuted || activity == States.Waiting || codexPrompts.Count > 0 || prompts.Current != null;
             if (card.IsVisible && cardCell >= cells.Count) HideCard();   // its cell is gone (signed out, say)
             notchCells = cells;
@@ -814,11 +826,11 @@ namespace Capsule
 
         // News beside a ring, unfolding from it. False, and nothing shown, while the capsule is hidden or its card or the
         // panel is open: a request or the panel always comes first.
-        bool ShowNews(string glyph, string title, string detail, int cell)
+        bool ShowNews(string glyph, string title, string detail, int cell, Action action = null, int showMs = NewsPill.ShowMs)
         {
             if (disposed || captureHidden || !notch.IsVisible || card.IsVisible || panel.IsOpen || notchCells == null || notchCells.Count == 0) return false;
             if (cell < 0 || cell >= notchCells.Count) cell = 0;
-            news.Show(glyph, title, detail, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+            news.Show(glyph, title, detail, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, action, showMs);
             return true;
         }
 
@@ -1653,6 +1665,8 @@ namespace Capsule
             }
             else if (name == "limit_alerts") config.LimitAlerts = on;
             else if (name == "finished_alerts") config.FinishedAlerts = on;
+            else if (name == "device_light") { config.DeviceLight = on; Render(); }
+            else if (name == "hide_from_capture") { config.HideFromCapture = on; ApplyCapturePrivacy(); }
             if (name != "autostart") config.Save(Paths.ConfigFile);
             panel.View.ShowRings(config);
         }
@@ -1664,6 +1678,43 @@ namespace Capsule
             // Requests are answered oldest first ("1 of 3"), so the card opens on the first one held.
             if (prompts.HeldFor(sessionId) != null && prompts.Current != null) OpenHeldPrompt(prompts, prompts.Current, Clock.NowMs());
         }
+
+        // Hide from screen sharing: the windows that show prompts, projects and notes stay out of captures. The capsule's
+        // rings show only percentages and stay visible.
+        void ApplyCapturePrivacy()
+        {
+            foreach (Window w in new Window[] { panel, card, news })
+            {
+                IntPtr h = new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle();
+                Native.ExcludeFromCapture(h, config.HideFromCapture);
+            }
+        }
+
+        int deviceCell = -1;          // the mic-and-camera ring, or -1
+        DeviceUse.Now deviceNow = new DeviceUse.Now();
+
+        readonly HashSet<string> announcedMeetings = new HashSet<string>();
+
+        // A minute before a video meeting: a pill beside the calendar ring with its title, which joins it on a click.
+        void MeetingHeadsUp()
+        {
+            if (!config.RingOn("calendar") || !calendar.Connected) return;
+            long now = Clock.NowMs();
+            CalendarEvent e = calendar.MeetingStarting(now, 70 * 1000);
+            if (e == null || !announcedMeetings.Add(e.CalendarId + "|" + e.Id + "|" + e.StartMs)) return;
+            string url = e.JoinUrl;
+            ShowNews(VideoGlyph, e.Title, "Starts in a minute \u00B7 click to join", calendarCell, delegate { OpenJoin(url); }, 15000);
+        }
+
+        // Opens a meeting's join link, only one MeetingLink recognised: Meet, Zoom, Teams or Webex over https.
+        void OpenJoin(string url)
+        {
+            if (MeetingLink.Find(url) != url) return;
+            try { System.Diagnostics.Process.Start(url); }
+            catch (Exception e) { Log.Error("join", e); }
+        }
+
+        const string VideoGlyph = "\uE714";   // Video, in the icon fonts
 
         const string MicOffGlyph = "";   // U+EC54 MicOff in the Segoe icon fonts
 
@@ -1787,6 +1838,14 @@ namespace Capsule
 
         void ShowCard(int cell)
         {
+            if (cell >= 0 && cell == deviceCell)
+            {
+                var parts = new List<string>();
+                if (deviceNow.Camera.Count > 0) parts.Add("Camera: " + string.Join(", ", deviceNow.Camera));
+                if (deviceNow.Microphone.Count > 0) parts.Add("Mic: " + string.Join(", ", deviceNow.Microphone));
+                ShowNews(deviceNow.Camera.Count > 0 ? VideoGlyph : MicGlyph, "In use now", string.Join(" \u00B7 ", parts), cell);
+                return;
+            }
             news.Dismiss();
             if (!notch.IsVisible) return;
             long now = Clock.NowMs();
