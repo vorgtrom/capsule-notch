@@ -515,13 +515,18 @@ have thumbnails. Click a row to copy it again ("Copied" confirms it), or **Clear
 Click the camera in the panel, choose **Capture...** in the menu, or press **Ctrl+Alt+S** (change it under **Capture
 shortcut** in Settings).
 
-1. Choose **Screenshot** for an area, **Whole page** for a whole scrolling webpage in Chrome or Edge, or **Copy text** to
-   copy the words in an area.
+1. Choose **Screenshot** for an area, **Whole page** for a whole scrolling webpage in Chrome or Edge, **Copy text** to
+   copy the words in an area, or **Scan QR** to read a QR code on the screen.
 2. Drag over the area. For a webpage, drag over the page itself, down to the bottom of the browser window.
 3. For a webpage, keep the pointer over the page while it scrolls; moving it away pauses. **Stop** keeps what's
    captured so far; **Esc** or **Cancel** throws it away.
 4. Check the preview. To crop, click **Crop**, drag over the area and press Enter.
 5. Choose **Copy**, **Save PNG**, **Copy text** or **Keep on shelf**. **Retake** starts again.
+
+**Scan QR** (Q) reads the whole screen your pointer is on, with no dragging. If it finds no code there, drag over
+the code. A card shows what each code holds: a link's site and full address with **Open** and **Copy link** (it never
+opens by itself, and only http and https links can be opened), a Wi-Fi network with **Copy password**, or any other
+text with **Copy**. Capsule reads QR codes itself, offline; nothing is sent anywhere.
 
 **Copy text** skips the preview: drag over the area and its text is on the clipboard, one line per line. It uses
 Windows' own text recognition, offline, in your Windows display languages. If Windows has none installed, Capsule

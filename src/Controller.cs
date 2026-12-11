@@ -348,6 +348,23 @@ namespace Capsule
             RegisterShortcut(config.Hotkey);
             capture = new CaptureCoordinator(CaptureVisibilityChanged);
             capture.KeepOnShelf = shelf.Keep;
+            capture.ShowQr = contents =>
+            {
+                var qrCard = new QrResultWindow(contents);
+                qrCard.OpenRequested += url => Guard("qr open", delegate
+                {
+                    Uri uri;
+                    if (Uri.TryCreate(url, UriKind.Absolute, out uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                        System.Diagnostics.Process.Start(uri.AbsoluteUri);
+                });
+                qrCard.CopyRequested += text => Guard("qr copy", delegate
+                {
+                    CaptureCoordinator.SetText(text);
+                    ShowNews(CopyGlyph, "Copied", "From the QR code", 0);
+                });
+                Guard("capture privacy", delegate { if (config.HideFromCapture) Native.ExcludeFromCapture(new System.Windows.Interop.WindowInteropHelper(qrCard).EnsureHandle(), true); });
+                qrCard.Show();
+            };
             capture.TextCopied = lines =>
             {
                 string copied = "Copied " + lines + (lines == 1 ? " line" : " lines") + " of text";
