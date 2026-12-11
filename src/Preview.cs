@@ -582,7 +582,9 @@ namespace Capsule
                 var preview = new CapturePreviewWindow(new CaptureResult { Image = frame, Partial = true, Notice = "Capture stopped. The image contains the verified portion." }, delegate { return false; }, delegate { return false; });
                 SaveCaptureContent(preview, dir, "capture-preview" + suffix + ".png", 920, 650);
                 var chooser = new CaptureChooser();
-                SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 456, 230);
+                SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 590, 230);
+                var qr = new QrResultWindow(new[] { QrContent.From("https://example.com/menu?table=12"), QrContent.From("WIFI:S:Cafe Guest;T:WPA;P:espresso42;;") });
+                SaveCaptureContent(qr, dir, "qr-result" + suffix + ".png", 420, 330);
                 var progress = new CaptureProgressWindow();
                 progress.Update(new CaptureProgress { FrameCount = 7, Rows = 2400, Paused = true, Status = "Move the pointer inside the selected area." });
                 SaveCaptureContent(progress, dir, "capture-progress" + suffix + ".png", 360, 130);

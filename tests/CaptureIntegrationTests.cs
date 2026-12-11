@@ -28,6 +28,23 @@ namespace Capsule
             ControllerAndCopy();
             PanelEntry();
             CopyText();
+            ScanQr();
+        }
+
+        // Scan QR reads the whole screen and shows the result card, with no preview.
+        static void ScanQr()
+        {
+            var c = Coordinator(new List<bool>());
+            IList<QrContent> shown = null;
+            bool previewed = false;
+            c.SelectRequest = delegate { c.QrOnly = true; return Task.FromResult(new CaptureRequest { Mode = CaptureMode.Screenshot, Area = new RECT { Right = 2, Bottom = 2 }, WholeScreen = true }); };
+            c.ReadQr = delegate { return new List<QrReader.Code> { new QrReader.Code { Text = "https://example.com" } }; };
+            c.ShowQr = list => shown = list;
+            c.ShowWindow = delegate { previewed = true; };
+            c.Open();
+            Wait(() => !c.Busy);
+            TestRunner.Check(shown != null && shown.Count == 1 && shown[0].Url == "https://example.com/" && !previewed, "Scan QR shows what it read, with no preview");
+            c.Dispose();
         }
 
         // Copy text skips the preview: the area's text goes onto the clipboard, or a plain message says why not.

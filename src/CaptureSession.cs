@@ -8,6 +8,7 @@ namespace Capsule
 
     public sealed class CaptureRequest
     {
+        public bool WholeScreen;   // Scan QR: the whole monitor, read without a drag
         public CaptureMode Mode;
         public RECT Area;
         public IntPtr Target;

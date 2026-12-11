@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,7 +21,10 @@ namespace Capsule
         CapturePreviewWindow preview;
         string registeredText;
         bool disposed, suppressed;
-        internal bool TextOnly;   // this capture is Copy text: its text goes to the clipboard, with no preview
+        internal bool TextOnly;
+        internal bool QrOnly;   // this capture is Scan QR: the screen under the pointer, read for QR codes
+        internal Func<CaptureFrame, List<QrReader.Code>> ReadQr = QrReader.Read;
+        internal Action<IList<QrContent>> ShowQr;   // the result card; the Controller opens links and copies   // this capture is Copy text: its text goes to the clipboard, with no preview
         internal Func<CancellationToken, Task<CaptureRequest>> SelectRequest;
         internal Func<CaptureRequest, CancellationToken, Task<CaptureResult>> Capture;
         internal Func<CaptureResult, CapturePreviewWindow> CreatePreview;
@@ -95,6 +99,7 @@ namespace Capsule
             try
             {
                 TextOnly = false;
+                QrOnly = false;
                 suppressed = true;
                 visibility(true);
                 CaptureRequest request = await SelectRequest(source.Token);
@@ -104,6 +109,29 @@ namespace Capsule
                 source.Token.ThrowIfCancellationRequested();
                 RestoreVisibility();
                 if (TextOnly) { await CopyText(result.Image); return; }
+                if (QrOnly)
+                {
+                    List<QrReader.Code> codes = ReadQr(result.Image);
+                    if (codes.Count == 0 && request != null && request.WholeScreen)
+                    {
+                        // Nothing on the whole screen: drag over the code instead.
+                        result.Image.Dispose();
+                        result = null;
+                        suppressed = true;
+                        visibility(true);
+                        CaptureRequest area = await CaptureSelection.Open(CaptureMode.Screenshot, source.Token);
+                        source.Token.ThrowIfCancellationRequested();
+                        result = await Capture(area, source.Token);
+                        source.Token.ThrowIfCancellationRequested();
+                        RestoreVisibility();
+                        codes = ReadQr(result.Image);
+                    }
+                    if (codes.Count == 0) { ShowError("No QR code found there. Try dragging over just the code."); return; }
+                    var contents = new List<QrContent>();
+                    foreach (QrReader.Code c in codes) contents.Add(QrContent.From(c.Text));
+                    if (ShowQr != null) ShowQr(contents);
+                    return;
+                }
                 preview = CreatePreview(result);
                 var closed = new TaskCompletionSource<bool>();
                 preview.Closed += delegate { closed.TrySetResult(true); };
@@ -143,8 +171,17 @@ namespace Capsule
                 ShowWindow(chooser);
                 CaptureMode mode = await choice.Task;
                 TextOnly = chooser != null && chooser.TextOnly;
+                QrOnly = chooser != null && chooser.QrOnly;
                 chooser = null;
                 cancel.ThrowIfCancellationRequested();
+                if (QrOnly)
+                {
+                    // The whole screen the pointer is on, with no dragging; Open falls back to a drag if nothing is found.
+                    POINT cursor;
+                    Native.GetCursorPos(out cursor);
+                    MonitorInfo monitor = Native.MonitorAt(cursor);
+                    if (monitor != null) return new CaptureRequest { Mode = CaptureMode.Screenshot, Area = monitor.Bounds, WholeScreen = true };
+                }
                 return await CaptureSelection.Open(mode, cancel);
             }
         }

@@ -77,6 +77,7 @@ namespace Capsule
             Run("GitHubMonitor", GitHubMonitorTests.Run);
             Run("Hotkey", HotkeyTests.Run);
             Run("Safety", SafetyTests.Run);
+            Run("Qr", QrTests.Run);
             Run("CardMotion", CardMotionTests.Run);
             Run("PromptPipe", PromptPipeTests.Run);
             Run("PromptMessages", PromptMessagesTests.Run);

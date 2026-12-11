@@ -62,7 +62,7 @@ namespace Capsule
 
         static void Chooser()
         {
-            foreach (Key key in new[] { Key.S, Key.W, Key.T, Key.Escape })
+            foreach (Key key in new[] { Key.S, Key.W, Key.T, Key.Q, Key.Escape })
             {
                 var chooser = new CaptureChooser();
                 TestRunner.Check(chooser.Topmost, "the chooser opens above the app in front (the shortcut opens it from the background)");
@@ -76,9 +76,10 @@ namespace Capsule
                 if (key == Key.W) TestRunner.Eq(CaptureMode.Scrolling, mode, "W chooses scrolling");
                 if (key == Key.T) TestRunner.Check(mode == CaptureMode.Screenshot && chooser.TextOnly, "T chooses Copy text: an area, read for its text");
                 else TestRunner.Check(!chooser.TextOnly, "only Copy text reads text");
+                TestRunner.Check(chooser.QrOnly == (key == Key.Q), "Q, and only Q, chooses Scan QR");
                 chooser.Close();
             }
-            foreach (string glyph in new[] { CaptureChooser.ScreenshotGlyph, CaptureChooser.ScrollGlyph, CaptureChooser.TextGlyph, CaptureChooser.CloseGlyph })
+            foreach (string glyph in new[] { CaptureChooser.ScreenshotGlyph, CaptureChooser.ScrollGlyph, CaptureChooser.TextGlyph, CaptureChooser.QrGlyph, CaptureChooser.CloseGlyph })
                 TestRunner.Check(glyph.Length == 1 && glyph[0] >= (char)0xE700 && glyph[0] <= (char)0xF8FF, "each chooser icon is one icon-font character, not lost in an edit");
         }
 

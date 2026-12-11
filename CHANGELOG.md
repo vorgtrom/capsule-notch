@@ -5,6 +5,8 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Scan QR codes on your screen.** Capture has a **Scan QR** mode (Q): it reads the screen your pointer is on and shows
+  what the code holds, with Open for links, Copy password for Wi-Fi, and Copy. No phone needed, and it works offline.
 - **Risky commands are flagged.** An approval for something like `rm -rf`, `git push --force`, `git reset --hard`,
   `sudo` or a script piped from the internet shows a red "Risky" line saying why, and a red rim round the command.
 - **Join meetings from the capsule.** Events with a Meet, Zoom, Teams or Webex link get a Join button on the Calendar
