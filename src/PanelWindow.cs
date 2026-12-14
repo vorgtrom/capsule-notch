@@ -22,7 +22,7 @@ namespace Capsule
         GlassLayer glass;   // the live blur below the panel; null when the theme is solid
         IntPtr hwnd;
         RECT capsule, body;
-        bool leftEdge;
+        bool leftEdge, top;
         MonitorInfo monitor;
         bool closing;
         bool fileDragIn, openedForFileDrag;
@@ -60,7 +60,7 @@ namespace Capsule
             fileDragLeave.Tick += delegate
             {
                 POINT cursor;
-                if (Native.GetCursorPos(out cursor) && InFileDragGap(cursor, capsule, body, leftEdge) &&
+                if (Native.GetCursorPos(out cursor) && InFileDragGap(cursor, capsule, body, leftEdge, top) &&
                     (Native.KeyPressed(0x01) || Native.KeyPressed(0x02)) && !Native.KeyPressed(0x1B)) return;
                 FinishFileDrag(false);
             };
@@ -129,7 +129,7 @@ namespace Capsule
         public bool IsOpen { get { return IsVisible && !closing; } }
         public bool OpenedByShortcut { get; private set; }   // the last open came from the global shortcut
         IntPtr GlassHandle { get { return glass != null ? glass.Handle : IntPtr.Zero; } }
-        double Away { get { return leftEdge ? -SlideDips : SlideDips; } }   // where the panel slides in from and out to: toward the capsule
+        double Away { get { return top ? 0 : leftEdge ? -SlideDips : SlideDips; } }   // on top it only fades   // where the panel slides in from and out to: toward the capsule
 
         // Live blur below the panel on or off. False when it was asked for but couldn't be made.
         public bool SetGlass(bool on)
@@ -160,7 +160,7 @@ namespace Capsule
         }
 
         // Opens beside the capsule (its window rect in physical pixels), or brings an open panel to the front.
-        public void Open(PanelModel model, RECT capsuleRect, bool left, MonitorInfo on, bool byShortcut, bool forFileDrag = false)
+        public void Open(PanelModel model, RECT capsuleRect, bool left, MonitorInfo on, bool byShortcut, bool forFileDrag = false, bool onTop = false)
         {
             if (on == null) return;
             bool wasClosing = closing;
@@ -171,6 +171,7 @@ namespace Capsule
             }
             capsule = capsuleRect;
             leftEdge = left;
+            top = onTop;
             monitor = on;
             OpenedByShortcut = byShortcut;
             bool appearing = !IsVisible;
@@ -221,8 +222,11 @@ namespace Capsule
         }
 
         // Explorer crosses an actual gap between the two windows.
-        internal static bool InFileDragGap(POINT cursor, RECT capsule, RECT panel, bool left)
+        internal static bool InFileDragGap(POINT cursor, RECT capsule, RECT panel, bool left, bool top = false)
         {
+            if (top)
+                return cursor.Y >= capsule.Bottom && cursor.Y < panel.Top &&
+                    cursor.X >= Math.Max(capsule.Left, panel.Left) && cursor.X < Math.Min(capsule.Right, panel.Right);
             int near = left ? capsule.Right : panel.Right, far = left ? panel.Left : capsule.Left;
             return cursor.X >= near && cursor.X < far &&
                 cursor.Y >= Math.Max(capsule.Top, panel.Top) && cursor.Y < Math.Min(capsule.Bottom, panel.Bottom);
@@ -309,7 +313,8 @@ namespace Capsule
             int height = (int)Math.Ceiling((view.DesiredSize.Height - 2 * PanelView.ShadowMargin) * scale);
             int oldTop = body.Top;
             bool keepTop = IsVisible && body.Bottom > body.Top;
-            body = Layout.PanelRect(capsule, leftEdge, monitor.Work, width, height, (int)Math.Round(8 * scale));
+            body = top ? Layout.Below(capsule, monitor.Work, width, height, (int)Math.Round(8 * scale))
+                : Layout.PanelRect(capsule, leftEdge, monitor.Work, width, height, (int)Math.Round(8 * scale));
             // Already open: the header stays where it is when the content changes (another tab, a longer list), so the
             // tab icons don't move from under the pointer. It moves up only as far as a taller page needs to fit.
             if (keepTop) body = Layout.KeepTop(body, oldTop, monitor.Work);

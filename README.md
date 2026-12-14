@@ -115,7 +115,7 @@ On first run, Capsule asks whether to start with Windows. **No** is the default;
 |---|---|
 | **Hover** a ring | its details |
 | **Click** the capsule | the panel. Its ⟳ buttons check again now; a **Sign in** button runs `claude auth login` when Claude needs it |
-| **Drag** the capsule | it snaps to the left or right edge of the screen you drop it on |
+| **Drag** the capsule | it snaps to the left, right or top edge of the screen you drop it on, whichever is nearest. Along the top, the rings sit side by side like a notch, and cards, news and the panel open below it |
 | **Right-click** the capsule or the tray icon | the menu. **Left-click** the tray icon hides or shows the capsule |
 | **Ctrl+Alt+N** | the panel on Ideas, ready to type. While Claude or Codex waits on you, it opens [the request](#answer-with-the-keyboard) instead |
 | **Ctrl+Alt+S** | [Capture](#screenshots-and-scrolling-webpages): a screenshot, a whole webpage, or the text in an area |

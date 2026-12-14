@@ -7,7 +7,7 @@ namespace Capsule
     // config.json: where the notch sits, whether it shows, where ideas go, and which Google client and calendars to use.
     public sealed class Config
     {
-        public string Edge = "right";   // "left" or "right"
+        public string Edge = "right";   // "left", "right" or "top"
         public string Monitor = "";     // device name such as \\.\DISPLAY2; "" = the primary monitor
         public double Y = 0.5;          // centre of the notch along the edge: 0 = top, 1 = bottom
         public bool ShowNotch = true;
@@ -67,7 +67,7 @@ namespace Capsule
                 return c;
             }
             string edge = Json.Str(Json.Get(o, "edge"));
-            if (edge == "left" || edge == "right") c.Edge = edge;
+            if (edge == "left" || edge == "right" || edge == "top") c.Edge = edge;
             c.Monitor = Json.Str(Json.Get(o, "monitor")) ?? "";
             double? y = Json.Num(Json.Get(o, "y"));
             if (y.HasValue && !double.IsNaN(y.Value)) c.Y = Math.Max(0, Math.Min(1, y.Value));

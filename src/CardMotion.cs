@@ -20,8 +20,9 @@ namespace Capsule
         // The anchor, in pixels from the card window's top-left: the hovered ring's centre on the capsule's inner edge, the
         // edge facing the card. cell is the ring's rect on screen as NotchWindow.CellScreenRect gives it: it spans the
         // capsule's width, so its side away from the screen edge is the capsule's inner edge.
-        public static Point AnchorPx(RECT window, RECT cell, bool leftEdge)
+        public static Point AnchorPx(RECT window, RECT cell, bool leftEdge, bool top = false)
         {
+            if (top) return new Point((cell.Left + cell.Right) / 2.0 - window.Left, cell.Bottom - window.Top);   // under the ring
             return new Point((leftEdge ? cell.Right : cell.Left) - window.Left, (cell.Top + cell.Bottom) / 2.0 - window.Top);
         }
 

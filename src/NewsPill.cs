@@ -80,7 +80,7 @@ namespace Capsule
         Action click;   // what a click does, when this news has an action (a meeting's Join); otherwise clicks go through
 
         // Unfolds beside `cell` (a ring's rect on screen, as NotchWindow.CellScreenRect gives it), toward the screen's middle.
-        public void Show(string icon, string heading, string more, RECT cell, bool leftEdge, MonitorInfo monitor, Action action = null, int showMs = ShowMs)
+        public void Show(string icon, string heading, string more, RECT cell, bool leftEdge, MonitorInfo monitor, Action action = null, int showMs = ShowMs, bool top = false)
         {
             if (monitor == null) return;
             click = action;
@@ -95,7 +95,13 @@ namespace Capsule
             int shadow = (int)Math.Round(ShadowMargin * scale), gap = (int)Math.Round(Gap * scale);
             int x = leftEdge ? cell.Right + gap - shadow : cell.Left - gap - width + shadow;
             int y = (cell.Top + cell.Bottom) / 2 - height / 2;
-            surface.RenderTransformOrigin = new Point(leftEdge ? 0 : 1, 0.5);   // it grows out of the capsule's side
+            if (top)
+            {
+                // Under the ring, its top growing out of the capsule's bottom edge.
+                x = (cell.Left + cell.Right) / 2 - width / 2;
+                y = cell.Bottom + gap - shadow;
+            }
+            surface.RenderTransformOrigin = top ? new Point(0.5, 0) : new Point(leftEdge ? 0 : 1, 0.5);   // it grows out of the capsule
             if (!IsVisible) Show();
             // Clickable only while it carries an action; otherwise the pill lets clicks through to what is under it.
             if (click != null) { Native.RemoveExStyle(hwnd, Native.WS_EX_TRANSPARENT); IsHitTestVisible = true; Cursor = System.Windows.Input.Cursors.Hand; }

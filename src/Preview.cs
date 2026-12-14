@@ -32,6 +32,7 @@ namespace Capsule
             Theme.Use(Theme.For(false, false));
             SaveNotch(dir, "notch-normal.png", WithCalendar(Cells(now, null, claude, codex), now, en), false);
             SaveNotch(dir, "notch-slim.png", WithCalendar(Cells(now, null, claude, codex), now, en), false, true);
+            SaveNotch(dir, "notch-top.png", WithCalendar(Cells(now, States.Working, claude, codex), now, en), false, false, true);
             {
                 // News beside the capsule: the pill that unfolds from a ring for a moment.
                 var pill = new NewsPill();
@@ -477,16 +478,17 @@ namespace Capsule
             };
         }
 
-        static void SaveNotch(string dir, string name, List<CellModel> cells, bool left, bool slim = false)
+        static void SaveNotch(string dir, string name, List<CellModel> cells, bool left, bool slim = false, bool top = false)
         {
             var view = new NotchView();
             view.Animate = false;
-            view.Update(cells, left);
+            view.Update(cells, left, top);
             view.SetSlim(slim);
-            view.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            view.VerticalAlignment = VerticalAlignment.Center;
+            view.HorizontalAlignment = top ? HorizontalAlignment.Center : left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            view.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center;
             // a strip of "desktop" beside the notch, so the shoulders against the screen edge are visible
-            var host = new Grid { Width = NotchView.PillWidth + 60, Height = view.ViewSize.Height + 24, Background = NotchView.Brush(Wallpaper) };
+            var host = top ? new Grid { Width = view.ViewSize.Width + 60, Height = view.ViewSize.Height + 30, Background = NotchView.Brush(Wallpaper) }
+                : new Grid { Width = NotchView.PillWidth + 60, Height = view.ViewSize.Height + 24, Background = NotchView.Brush(Wallpaper) };
             host.Children.Add(view);
             SavePng(host, Path.Combine(dir, name));
         }

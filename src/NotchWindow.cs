@@ -93,6 +93,7 @@ namespace Capsule
         public IntPtr Handle { get { return hwnd; } }
         public MonitorInfo Monitor { get { return monitor; } }
         public bool LeftEdge { get { return edge == "left"; } }
+        public bool TopEdge { get { return edge == "top"; } }   // along the screen's top, the rings side by side
         IntPtr GlassHandle { get { return glass != null ? glass.Handle : IntPtr.Zero; } }
 
         void OnFileDragOver(object sender, DragEventArgs e)
@@ -169,23 +170,23 @@ namespace Capsule
         public void Restyle()
         {
             view.Restyle();
-            view.Update(models, LeftEdge);
+            view.Update(models, LeftEdge, TopEdge);
         }
 
         public void SetCells(IList<CellModel> cells)
         {
             bool resized = cells.Count != models.Count;
             models = cells;
-            view.Update(models, LeftEdge);
+            view.Update(models, LeftEdge, TopEdge);
             if (resized) Reposition();
         }
 
         public void Place(string edgeName, string monitorDevice, double y)
         {
-            edge = edgeName == "left" ? "left" : "right";
+            edge = edgeName == "left" || edgeName == "top" ? edgeName : "right";
             device = monitorDevice ?? "";
-            position = Math.Max(0, Math.Min(1, y));
-            view.Update(models, LeftEdge);
+            position = Math.Max(0, Math.Min(1, y));   // along the edge: down a side, or across the top
+            view.Update(models, LeftEdge, TopEdge);
             Reposition();
         }
 
@@ -197,7 +198,7 @@ namespace Capsule
             Size size = view.ViewSize;
             int width = (int)Math.Round(size.Width * monitor.Scale);
             int height = (int)Math.Round(size.Height * monitor.Scale);
-            RECT r = Layout.NotchRect(monitor.Work, LeftEdge, position, width, height);
+            RECT r = TopEdge ? Layout.NotchRectTop(monitor.Work, position, width, height) : Layout.NotchRect(monitor.Work, LeftEdge, position, width, height);
             Native.MovePair(hwnd, GlassHandle, r.Left, r.Top, r.Width, r.Height);
             if (glass != null) glass.SetShape(view.Shape, monitor.Scale, r.Width, r.Height);
         }
@@ -208,8 +209,17 @@ namespace Capsule
             RECT window;
             Native.GetWindowRect(hwnd, out window);
             double scale = monitor != null ? monitor.Scale : 1;
-            Point center = NotchView.RingCenter(index);
+            Point center = view.CellCenter(index);
             var r = new RECT();
+            if (TopEdge)
+            {
+                // The ring's column, across the capsule's whole height: cards and news open below it.
+                r.Left = window.Left + (int)Math.Round((center.X - NotchView.Ring / 2) * scale);
+                r.Right = window.Left + (int)Math.Round((center.X + NotchView.Ring / 2) * scale);
+                r.Top = window.Top;
+                r.Bottom = window.Bottom;
+                return r;
+            }
             r.Left = window.Left;
             r.Right = window.Right;
             r.Top = window.Top + (int)Math.Round((center.Y - NotchView.Ring / 2) * scale);
@@ -273,7 +283,8 @@ namespace Capsule
             Native.GetCursorPos(out cursor);
             MonitorInfo target = Native.MonitorAt(cursor) ?? monitor;
             if (target == null) return;
-            Place(Layout.SnapLeft(window, target.Work) ? "left" : "right", target.Device, Layout.SnapY(window, target.Work));
+            string snapped = Layout.SnapEdge(window, target.Work);
+            Place(snapped, target.Device, snapped == "top" ? Layout.SnapX(window, target.Work) : Layout.SnapY(window, target.Work));
             if (Moved != null) Moved(edge, device, position);
         }
 

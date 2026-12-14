@@ -15,6 +15,16 @@ namespace Capsule
         public static void Run()
         {
             RECT work = R(0, 0, 1920, 1040);
+            RECT topNotch = Layout.NotchRectTop(work, 0.5, 300, 80);
+            TestRunner.Check(topNotch.Top == 0 && topNotch.Left == 810 && topNotch.Right == 1110, "along the top: flush with the top, centred where it was left");
+            TestRunner.Check(Layout.NotchRectTop(work, 1, 300, 80).Right == 1920, "and kept on screen at the right end");
+            TestRunner.Eq("top", Layout.SnapEdge(R(900, 20, 1000, 100), work), "dropped near the top, it snaps to the top");
+            TestRunner.Eq("left", Layout.SnapEdge(R(30, 500, 90, 700), work), "near the left side, to the left");
+            TestRunner.Eq("right", Layout.SnapEdge(R(1800, 500, 1860, 700), work), "near the right side, to the right");
+            TestRunner.Near(0.5, Layout.SnapX(R(910, 0, 1010, 80), work), "across the top, its place as a fraction of the width");
+            RECT below = Layout.Below(R(900, 0, 940, 80), work, 280, 200, 10);
+            TestRunner.Check(below.Top == 90 && below.Left == 780, "a card opens below its ring, centred on it");
+            TestRunner.Check(Layout.Below(R(1880, 0, 1920, 80), work, 280, 200, 10).Right == 1920, "and stays on screen at the edge");
             RECT shorter = Layout.KeepTop(R(100, 400, 400, 600), 200, work);
             TestRunner.Check(shorter.Top == 200 && shorter.Bottom == 400, "a shorter tab keeps the panel's top, so the tabs stay under the pointer");
             RECT taller = Layout.KeepTop(R(100, 100, 400, 1000), 300, work);

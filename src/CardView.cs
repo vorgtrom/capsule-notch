@@ -117,10 +117,12 @@ namespace Capsule
             Point(pointRight);
         }
 
+        public bool NoPointer;   // the capsule is on the top edge: the card hangs below its ring, plain
+
         void Point(bool pointRight)
         {
             this.pointRight = pointRight;
-            panel.Margin = new Thickness(pointRight ? 0 : PointerWidth, 0, pointRight ? PointerWidth : 0, 0);
+            panel.Margin = NoPointer ? new Thickness(0) : new Thickness(pointRight ? 0 : PointerWidth, 0, pointRight ? PointerWidth : 0, 0);
             SetPointer(Radius + PointerHeight / 2);
         }
 
@@ -130,6 +132,13 @@ namespace Capsule
             UpdateLayout();   // a change deep in the card reaches its size only once laid out
             Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double height = Math.Max(DesiredSize.Height - 2 * ShadowMargin, 2 * Radius);
+            if (NoPointer)
+            {
+                var plain = new RectangleGeometry(new Rect(0, 0, CardWidth, height), Radius, Radius);
+                plain.Freeze();
+                glass.Apply(plain, null, ShadowMargin);
+                return;
+            }
             glass.Apply(MakeOutline(height, pointRight, y), null, ShadowMargin);
         }
 

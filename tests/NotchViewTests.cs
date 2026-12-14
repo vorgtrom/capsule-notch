@@ -8,6 +8,20 @@ namespace Capsule
     public static class NotchViewTests
     {
         // The slim capsule: a line along the screen edge, the rings faded, the same window size; and its setting saves.
+        // Along the top: the rings side by side, the capsule as wide as they need and flush with the top.
+        static void TopEdge()
+        {
+            var view = new NotchView { Animate = false };
+            view.Update(new List<CellModel> { new CellModel { Provider = "claude" }, new CellModel { Provider = "codex" }, new CellModel { Provider = "calendar" } }, false, true);
+            TestRunner.Check(view.Top && view.ViewSize.Height == NotchView.TopHeight && view.ViewSize.Width == 3 * NotchView.TopCellWidth + 2 * NotchView.Pad + 2 * NotchView.Shoulder, "three rings side by side");
+            TestRunner.Check(view.CellCenter(1).X > view.CellCenter(0).X && view.CellCenter(1).Y == view.CellCenter(0).Y, "in a row");
+            TestRunner.Eq(2, view.CellAt(new Point(view.CellCenter(2).X, 30)), "the pointer finds the third");
+            Rect shape = view.Shape.Bounds;
+            TestRunner.Check(Math.Abs(shape.Top) < 0.5 && Math.Abs(shape.Height - NotchView.TopHeight) < 0.5 && Math.Abs(shape.Width - view.ViewSize.Width) < 0.5, "its glass hangs from the top edge, across its width");
+            view.SetSlim(true);
+            TestRunner.Check(view.Shape.Bounds.Height <= NotchView.SlimWidth + 0.5, "slim, it's a line under the top edge");
+        }
+
         static void SlimCapsule()
         {
             foreach (bool left in new[] { false, true })
@@ -37,6 +51,7 @@ namespace Capsule
         {
             LogosParse();
             SlimCapsule();
+            TopEdge();
             SizesFollowTheCellCount();
             FindsTheCellUnderAPoint();
             PillIsMirroredForTheLeftEdge();
