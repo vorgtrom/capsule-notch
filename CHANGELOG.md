@@ -5,32 +5,48 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
+  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
+  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
+
+## v1.13.0
+
+**The capsule**
 - **The capsule can sit along the top of the screen.** Drag it to the top edge: the rings line up side by side like a
   notch, and the cards, news and panel open below it. Drag it back to a side any time.
-- **Scan QR codes on your screen.** Capture has a **Scan QR** mode (Q): it reads the screen your pointer is on and shows
-  what the code holds, with Open for links, Copy password for Wi-Fi, and Copy. No phone needed, and it works offline.
-- **Risky commands are flagged.** An approval for something like `rm -rf`, `git push --force`, `git reset --hard`,
-  `sudo` or a script piped from the internet shows a red "Risky" line saying why, and a red rim round the command.
-- **Join meetings from the capsule.** Events with a Meet, Zoom, Teams or Webex link get a Join button on the Calendar
-  tile, and a pill a minute before they start that joins on a click.
 - **Mic and camera light.** An amber ring while any app uses your microphone or camera; hover it to see which.
 - **Hide from screen sharing.** A Settings switch keeps the panel, cards and news out of screen shares, recordings
   and screenshots.
-- **Higgsfield credits.** Sign in to Higgsfield under Settings → Connections and the panel's Home tab gets a tile with
-  the credits left on your plan, read from Higgsfield's MCP server with your own account (no API key). When its
-  balance tool gives the monthly allowance, the tile also shows how much of the month is used and when it renews.
+
+**Claude Code**
+- **Risky commands are flagged.** An approval for something like `rm -rf`, `git push --force`, `git reset --hard`,
+  `sudo` or a script piped from the internet shows a red "Risky" line saying why, and a red rim round the command.
 - **A tidier sessions list.** One row per session: a dot for its state, the project, one line of what it needs or did
   last, and its context as a thin bar. Your prompt, the model, tokens and cache moved into the row's hover tip. Click
   a waiting session in the panel to answer it, and finished ones fold into one line.
 - **Stopped sessions.** A turn that ends on an API error (a rate limit, an outage, signed out) shows in red with why,
   instead of looking done, and plays the attention sound.
-- **Calendar choices** in Settings use Capsule's own small boxes.
+
+**Your day**
+- **Join meetings from the capsule.** Events with a Meet, Zoom, Teams or Webex link get a Join button on the Calendar
+  tile, and a pill a minute before they start that joins on a click.
+- **Scan QR codes on your screen.** Capture has a **Scan QR** mode (Q): it reads the screen your pointer is on and shows
+  what the code holds, with Open for links, Copy password for Wi-Fi, and Copy. No phone needed, and it works offline.
+- **Higgsfield credits.** Sign in to Higgsfield under Settings → Connections and the panel's Home tab gets a tile with
+  the credits left on your plan, read from Higgsfield's MCP server with your own account (no API key). When its
+  balance tool gives the monthly allowance, the tile also shows how much of the month is used and when it renews.
+
+**Settings**
 - **Settings in three pages.** General, Connections and Keys, instead of one long list. Each service on Connections is
   one line saying how it stands, and opens when you click it. Start with Windows, Sounds and the alerts are now in
   Settings as well as the menu. Buttons and choices use Capsule's own look instead of grey Windows controls.
-- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
-  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
-  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
+- **Calendar choices** in Settings use Capsule's own small boxes.
+
+**Fixes**
+- **Sessions keep their project's name.** A session that moved into a subfolder no longer takes that folder's name
+  in its row and its alerts.
+- **Smoother tabs.** The panel's header stays put when you switch tabs, and a taller tab shows in full at once.
+- **Readable limit labels.** "high" and "near limit" are solid amber, easy to read over the see-through glass.
 
 ## v1.12.0
 
