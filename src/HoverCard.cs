@@ -27,7 +27,7 @@ namespace Capsule
         bool focusable;           // the Other… box has the keyboard: the card may be activated meanwhile
         IntPtr cameFrom;          // the window that had the keyboard before the card took it
         RECT lastCell;
-        bool lastLeftEdge;
+        bool lastLeftEdge, lastTop;
         MonitorInfo lastMonitor;
         RECT target;          // where the window belongs: its rect once any glide is over
         List<POINT> frames;   // the glide's frames, while one runs
@@ -73,7 +73,7 @@ namespace Capsule
             DpiChanged += delegate
             {
                 if (lastBuild != null && IsVisible && !closing)
-                    Dispatcher.BeginInvoke(new Action(delegate { Present(lastBuild, lastCell, lastLeftEdge, lastMonitor); }));
+                    Dispatcher.BeginInvoke(new Action(delegate { Present(lastBuild, lastCell, lastLeftEdge, lastMonitor, lastTop); }));
             };
             IsVisibleChanged += delegate
             {
@@ -133,38 +133,38 @@ namespace Capsule
         // Hidden, it unfolds from the ring. Folding away, it turns round from wherever it has got to. Open beside another
         // ring, it takes the new content and size where it is, then glides beside this ring. Otherwise its content is
         // refreshed in place.
-        public void ShowBeside(CardModel model, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void ShowBeside(CardModel model, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             GiveUpFocus();
-            Present(delegate(bool pointRight) { view.Show(model, pointRight); }, cell, leftEdge, monitor);
+            Present(delegate(bool pointRight) { view.Show(model, pointRight); }, cell, leftEdge, monitor, top);
         }
 
         // The calendar's card (calendar spec §2), shown the same way.
-        public void ShowCalendarBeside(CalendarCardModel model, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void ShowCalendarBeside(CalendarCardModel model, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             GiveUpFocus();
-            Present(delegate(bool pointRight) { view.ShowCalendar(model, pointRight); }, cell, leftEdge, monitor);
+            Present(delegate(bool pointRight) { view.ShowCalendar(model, pointRight); }, cell, leftEdge, monitor, top);
         }
 
-        public void ShowFocusBeside(FocusTile model, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void ShowFocusBeside(FocusTile model, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             GiveUpFocus();
-            Present(delegate(bool pointRight) { view.ShowFocus(model, pointRight); }, cell, leftEdge, monitor);
+            Present(delegate(bool pointRight) { view.ShowFocus(model, pointRight); }, cell, leftEdge, monitor, top);
         }
 
-        public void ShowMusicBeside(MusicSnapshot model, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void ShowMusicBeside(MusicSnapshot model, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             GiveUpFocus();
-            Present(delegate(bool pointRight) { view.ShowMusic(model, pointRight); }, cell, leftEdge, monitor);
+            Present(delegate(bool pointRight) { view.ShowMusic(model, pointRight); }, cell, leftEdge, monitor, top);
         }
 
         // A held request in place of the usage (act-from-notch spec §3), shown the same way. The card keeps the keyboard
         // only while the Other… box is open, and gets the caret back into it after a redraw.
-        public void ShowPromptBeside(PromptCardModel model, RECT cell, bool leftEdge, MonitorInfo monitor)
+        public void ShowPromptBeside(PromptCardModel model, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             bool typing = IsTyping;
             if (!model.OtherOpen && !promptKeyboard) GiveUpFocus();
-            Present(delegate(bool pointRight) { view.ShowPrompt(model, pointRight); }, cell, leftEdge, monitor);
+            Present(delegate(bool pointRight) { view.ShowPrompt(model, pointRight); }, cell, leftEdge, monitor, top);
             if (model.OtherOpen && typing) view.Prompt.FocusOther();
             else if (promptKeyboard && IsActive && !view.Prompt.IsKeyboardFocusWithin) view.Prompt.Focus();
         }
@@ -214,7 +214,7 @@ namespace Capsule
             Native.AddExStyle(hwnd, Native.WS_EX_NOACTIVATE);
         }
 
-        void Present(Action<bool> build, RECT cell, bool leftEdge, MonitorInfo monitor)
+        void Present(Action<bool> build, RECT cell, bool leftEdge, MonitorInfo monitor, bool top = false)
         {
             if (monitor == null) return;
             bool appearing = !IsVisible;
@@ -222,7 +222,9 @@ namespace Capsule
             lastBuild = build;
             lastCell = cell;
             lastLeftEdge = leftEdge;
+            lastTop = top;
             lastMonitor = monitor;
+            view.NoPointer = top;
             new WindowInteropHelper(this).EnsureHandle();
             build(!leftEdge);
             view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -232,8 +234,9 @@ namespace Capsule
             double scale = monitor.Scale;
             int width = (int)Math.Ceiling(cardWidth * scale);
             int height = (int)Math.Ceiling(cardHeight * scale);
-            int pointerPx;
-            RECT card = Layout.CardRect(cell, leftEdge, monitor.Work, width, height, (int)Math.Round(4 * scale), out pointerPx);
+            int pointerPx = 0;
+            RECT card = top ? Layout.Below(cell, monitor.Work, width, height, (int)Math.Round(10 * scale))
+                : Layout.CardRect(cell, leftEdge, monitor.Work, width, height, (int)Math.Round(4 * scale), out pointerPx);
             double lowest = CardView.Radius + CardView.PointerHeight / 2;
             double highest = cardHeight - CardView.Radius - CardView.PointerHeight / 2;
             view.SetPointer(Math.Max(lowest, Math.Min(highest, pointerPx / scale)));
@@ -317,7 +320,7 @@ namespace Capsule
         }
 
         // The anchor of the place the card belongs: its ring's centre on the capsule's inner edge, in window pixels.
-        Point AnchorPx { get { return CardMotion.AnchorPx(target, lastCell, lastLeftEdge); } }
+        Point AnchorPx { get { return CardMotion.AnchorPx(target, lastCell, lastLeftEdge, lastTop); } }
 
         // Content and blur in a pose at once, scaled about the anchor: opacity, size, and the content's shift in DIPs.
         void PoseAt(double opacity, double size, Vector offset)

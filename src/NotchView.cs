@@ -43,7 +43,10 @@ namespace Capsule
         readonly GlassSurface glass = new GlassSurface();
         readonly Canvas cellLayer = new Canvas();   // the rings, faded out while the capsule is slim
         readonly List<CellVisual> cells = new List<CellVisual>();
-        bool leftEdge, slim;
+        bool leftEdge, slim, top;
+        // Along the top edge the cells sit side by side: each this wide, and the capsule this tall.
+        public const double TopCellWidth = 64, TopHeight = 80, TopRingY = 2 + 8 + Ring / 2;
+        public bool Top { get { return top; } }
 
         // False for previews: draw a still frame instead of starting animations.
         public bool Animate = true;
@@ -58,8 +61,25 @@ namespace Capsule
         internal UIElementCollection CellParts { get { return cellLayer.Children; } }   // the rings' shapes and text, for tests
 
         // The shape drawn now: the pill, or the slim line.
-        public Geometry Shape { get { return slim ? SlimGeometry(cells.Count, leftEdge) : PillGeometry(cells.Count, leftEdge); } }
-        Geometry Rim { get { return slim ? SlimGeometry(cells.Count, leftEdge) : RimGeometry(cells.Count, leftEdge); } }
+        public Geometry Shape { get { return top ? TopShape(cells.Count, true) : slim ? SlimGeometry(cells.Count, leftEdge) : PillGeometry(cells.Count, leftEdge); } }
+        Geometry Rim { get { return top ? TopShape(cells.Count, false) : slim ? SlimGeometry(cells.Count, leftEdge) : RimGeometry(cells.Count, leftEdge); } }
+
+        // Along the top: the side capsule's outline turned a quarter, so the screen edge is y = 0 and the shoulders meet it
+        // left and right; or, slim, a line under the screen's top edge.
+        Geometry TopShape(int count, bool closed)
+        {
+            double length = TopLength(count);
+            if (slim)
+            {
+                var line = new RectangleGeometry(new Rect(Shoulder, 0, length, SlimWidth), SlimWidth / 2, SlimWidth / 2);
+                line.Freeze();
+                return line;
+            }
+            Geometry g = Outline(TopHeight, length, false, closed).Clone();
+            g.Transform = new MatrixTransform(0, -1, 1, 0, 0, TopHeight);   // (x, y) -> (y, TopHeight - x)
+            g.Freeze();
+            return g;
+        }
 
         // Slim or full: the rings fade, and the glass takes the other shape. The window keeps its size, so the pointer
         // finds the full capsule where the line was. True when it changed.
@@ -84,7 +104,11 @@ namespace Capsule
         }
 
         public static double HeightFor(int count) { return Math.Max(count, 1) * CellHeight + 2 * Pad + 2 * Shoulder; }
-        public Size ViewSize { get { return new Size(PillWidth, HeightFor(cells.Count)); } }
+        public Size ViewSize { get { return top ? new Size(TopLength(cells.Count) + 2 * Shoulder, TopHeight) : new Size(PillWidth, HeightFor(cells.Count)); } }
+        static double TopLength(int count) { return Math.Max(count, 1) * TopCellWidth + 2 * Pad; }
+
+        // The centre of a cell's ring, in this view's coordinates, for either layout.
+        public Point CellCenter(int index) { return top ? new Point(Shoulder + Pad + index * TopCellWidth + TopCellWidth / 2, TopRingY) : RingCenter(index); }
         public static double CellTop(int index) { return Shoulder + Pad + index * CellHeight; }
         public static Point RingCenter(int index) { return new Point(PillWidth / 2, CellTop(index) + 8 + Ring / 2); }
 
@@ -120,17 +144,18 @@ namespace Capsule
             return c;
         }
 
-        public void Update(IList<CellModel> models, bool left)
+        public void Update(IList<CellModel> models, bool left, bool onTop = false)
         {
-            if (models.Count != cells.Count || left != leftEdge || glass.Outline == null)
+            if (models.Count != cells.Count || left != leftEdge || onTop != top || glass.Outline == null)
             {
                 foreach (CellVisual v in cells) v.RemoveFrom(this);
                 cells.Clear();
                 leftEdge = left;
+                top = onTop;
                 for (int i = 0; i < models.Count; i++) cells.Add(new CellVisual(this, i));
-                Width = PillWidth;
-                Height = HeightFor(models.Count);
-                glass.Apply(slim ? SlimGeometry(models.Count, left) : PillGeometry(models.Count, left), slim ? SlimGeometry(models.Count, left) : RimGeometry(models.Count, left), 0);
+                Width = ViewSize.Width;
+                Height = ViewSize.Height;
+                glass.Apply(Shape, Rim, 0);
             }
             for (int i = 0; i < models.Count; i++) cells[i].Apply(models[i], Animate);
         }
@@ -146,6 +171,14 @@ namespace Capsule
         // The cell under a point in view coordinates, or -1.
         public int CellAt(Point p)
         {
+            if (top)
+            {
+                if (p.Y < 0 || p.Y > TopHeight) return -1;
+                double x = p.X - Shoulder - Pad;
+                if (x < 0) return -1;
+                int i = (int)(x / TopCellWidth);
+                return i < cells.Count ? i : -1;
+            }
             if (p.X < 0 || p.X > PillWidth) return -1;
             double y = p.Y - Shoulder - Pad;
             if (y < 0) return -1;
@@ -155,14 +188,15 @@ namespace Capsule
 
         // The pill for the right edge: a body rounded on the screen side, with concave "shoulders" that meet the
         // screen edge (x = PillWidth) smoothly above and below it. Mirrored for the left edge.
-        public static Geometry PillGeometry(int count, bool left) { return Outline(count, left, true); }
+        public static Geometry PillGeometry(int count, bool left) { return Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, left, true); }
 
         // The pill's outline without the side that lies on the screen edge: where its rim is drawn.
-        public static Geometry RimGeometry(int count, bool left) { return Outline(count, left, false); }
+        public static Geometry RimGeometry(int count, bool left) { return Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, left, false); }
 
-        static Geometry Outline(int count, bool left, bool closed)
+        // The capsule against a right screen edge (x = w), its body h long between the two shoulders; mirrored for the left.
+        static Geometry Outline(double w, double h, bool left, bool closed)
         {
-            double w = PillWidth, s = Shoulder, r = Corner, h = Math.Max(count, 1) * CellHeight + 2 * Pad;
+            double s = Shoulder, r = Corner;
             var g = new StreamGeometry();
             using (StreamGeometryContext ctx = g.Open())
             {
@@ -209,6 +243,7 @@ namespace Capsule
         sealed class CellVisual
         {
             readonly int index;
+            Point center;   // the ring's centre in the view
             readonly WEllipse track = new WEllipse();
             readonly WEllipse pulse = new WEllipse();
             readonly WPath arc = new WPath();
@@ -225,7 +260,8 @@ namespace Capsule
             public CellVisual(NotchView view, int index)
             {
                 this.index = index;
-                Point c = RingCenter(index);
+                Point c = view.CellCenter(index);
+                center = c;
                 double d = Ring - RingStroke;   // the diameter of the ring stroke's centre line
                 // An Ellipse draws its stroke inside its bounds, so the track and pulse get the ring's full size. That
                 // puts their stroke on the same circle as the arc, a Path stroked on its centre line at radius d / 2.
@@ -262,13 +298,13 @@ namespace Capsule
                 Place(glyphBox, c, Ring);
                 Place(artwork, c, Ring - 12);
                 artwork.Clip = new EllipseGeometry(new Point((Ring - 12) / 2, (Ring - 12) / 2), (Ring - 12) / 2, (Ring - 12) / 2);
-                text.Width = PillWidth;
+                text.Width = view.top ? TopCellWidth : PillWidth;
                 text.TextAlignment = TextAlignment.Center;
                 text.Foreground = Brush(Palette.Text);
                 text.FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
                 text.FontWeight = FontWeights.SemiBold;
-                Canvas.SetLeft(text, 0);
-                Canvas.SetTop(text, CellTop(index) + 8 + Ring + 3);
+                Canvas.SetLeft(text, c.X - text.Width / 2);
+                Canvas.SetTop(text, c.Y + Ring / 2 + 3);
                 foreach (UIElement e in Parts()) view.cellLayer.Children.Add(e);
             }
 
@@ -314,7 +350,7 @@ namespace Capsule
                 arc.Visibility = showArc ? Visibility.Visible : Visibility.Collapsed;
                 if (showArc)
                 {
-                    arc.Data = ArcGeometry(RingCenter(index), (Ring - RingStroke) / 2, Math.Min(m.Used, 100) / 100);
+                    arc.Data = ArcGeometry(center, (Ring - RingStroke) / 2, Math.Min(m.Used, 100) / 100);
                     arc.Stroke = Brush(m.ArcColor);
                 }
                 text.Text = m.Text;

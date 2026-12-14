@@ -847,7 +847,7 @@ namespace Capsule
         {
             if (disposed || captureHidden || !notch.IsVisible || card.IsVisible || panel.IsOpen || notchCells == null || notchCells.Count == 0) return false;
             if (cell < 0 || cell >= notchCells.Count) cell = 0;
-            news.Show(glyph, title, detail, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, action, showMs);
+            news.Show(glyph, title, detail, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, action, showMs, notch.TopEdge);
             return true;
         }
 
@@ -1143,7 +1143,7 @@ namespace Capsule
             panel.View.ClearReviewResult();
             RECT capsule;
             Native.GetWindowRect(notch.Handle, out capsule);
-            panel.Open(PanelNow(), capsule, notch.LeftEdge, notch.Monitor, byShortcut, forFileDrag);
+            panel.Open(PanelNow(), capsule, notch.LeftEdge, notch.Monitor, byShortcut, forFileDrag, notch.TopEdge);
             NotchOnTop();
             weather.PanelOpened(Clock.NowMs());
             if (forFileDrag) return;
@@ -1869,21 +1869,21 @@ namespace Capsule
             if (cell >= 0 && cell == focusCell)
             {
                 cardCell = cell;
-                card.ShowFocusBeside(FocusTile.From(focus, now, CultureInfo.CurrentCulture), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+                card.ShowFocusBeside(FocusTile.From(focus, now, CultureInfo.CurrentCulture), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
                 NotchOnTop();
                 return;
             }
             if (cell >= 0 && cell == musicCell)
             {
                 cardCell = cell;
-                card.ShowMusicBeside(music.Current, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+                card.ShowMusicBeside(music.Current, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
                 NotchOnTop();
                 return;
             }
             if (cell >= 0 && cell == calendarCell)
             {
                 cardCell = cell;
-                card.ShowCalendarBeside(calendar.Card(now, CultureInfo.CurrentCulture), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+                card.ShowCalendarBeside(calendar.Card(now, CultureInfo.CurrentCulture), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
                 NotchOnTop();
                 return;
             }
@@ -1901,14 +1901,14 @@ namespace Capsule
                     model.SessionsTitle = "Latest chat";
                     model.SessionRows = new List<SessionRow> { SessionRow.ForCodex(chat, now) };
                 }
-                card.ShowBeside(model, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+                card.ShowBeside(model, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
             }
             NotchOnTop();
         }
 
         void ShowPromptCard(HeldPrompt held, PromptBroker broker, long now, int cell)
         {
-            card.ShowPromptBeside(PromptCardModel.From(held, broker.Count, broker.MsLeft(now)), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor);
+            card.ShowPromptBeside(PromptCardModel.From(held, broker.Count, broker.MsLeft(now)), notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
         }
 
         void OnMusicCommand(string key, MusicCommand command)

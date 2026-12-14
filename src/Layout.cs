@@ -18,6 +18,47 @@ namespace Capsule
             return r;
         }
 
+        // Along the top: the notch flush with the work area's top, centred at fraction x of its width, kept on screen.
+        public static RECT NotchRectTop(RECT work, double x, int width, int height)
+        {
+            var r = new RECT();
+            int centre = work.Left + (int)Math.Round(Math.Max(0, Math.Min(1, x)) * work.Width);
+            r.Left = Math.Max(work.Left, Math.Min(work.Right - width, centre - width / 2));
+            r.Right = r.Left + width;
+            r.Top = work.Top;
+            r.Bottom = r.Top + height;
+            return r;
+        }
+
+        // After a drag: the edge the notch's centre is nearest, "left", "right" or "top".
+        public static string SnapEdge(RECT window, RECT work)
+        {
+            double cx = (window.Left + window.Right) / 2.0, cy = (window.Top + window.Bottom) / 2.0;
+            double left = cx - work.Left, right = work.Right - cx, top = cy - work.Top;
+            if (top < left && top < right) return "top";
+            return left < right ? "left" : "right";
+        }
+
+        // After a drag to the top: the notch's centre as a fraction of the work area's width.
+        public static double SnapX(RECT window, RECT work)
+        {
+            if (work.Width <= 0) return 0.5;
+            double x = ((window.Left + window.Right) / 2.0 - work.Left) / work.Width;
+            return Math.Max(0, Math.Min(1, x));
+        }
+
+        // Below a notch on the top edge: centred under the given span (a ring, or the capsule), kept on screen.
+        public static RECT Below(RECT over, RECT work, int width, int height, int gap)
+        {
+            var r = new RECT();
+            int centre = (over.Left + over.Right) / 2;
+            r.Left = Math.Max(work.Left, Math.Min(work.Right - width, centre - width / 2));
+            r.Right = r.Left + width;
+            r.Top = Math.Min(work.Bottom - height, over.Bottom + gap);
+            r.Bottom = r.Top + height;
+            return r;
+        }
+
         // After a drag: whether the notch's centre is nearer the left side.
         public static bool SnapLeft(RECT window, RECT work)
         {

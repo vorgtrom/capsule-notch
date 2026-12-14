@@ -5,6 +5,8 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **The capsule can sit along the top of the screen.** Drag it to the top edge: the rings line up side by side like a
+  notch, and the cards, news and panel open below it. Drag it back to a side any time.
 - **Scan QR codes on your screen.** Capture has a **Scan QR** mode (Q): it reads the screen your pointer is on and shows
   what the code holds, with Open for links, Copy password for Wi-Fi, and Copy. No phone needed, and it works offline.
 - **Risky commands are flagged.** An approval for something like `rm -rf`, `git push --force`, `git reset --hard`,
