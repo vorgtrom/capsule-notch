@@ -43,6 +43,28 @@ namespace Capsule
             return false;
         }
 
+        // The file's first line, or null when it isn't finished yet, is longer than maxBytes, or can't be read right now.
+        public static string ReadFirstLine(string path, int maxBytes)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var line = new MemoryStream())
+                {
+                    var buffer = new byte[16 * 1024];
+                    int n;
+                    while (line.Length < maxBytes && (n = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        int end = Array.IndexOf(buffer, (byte)10, 0, n);
+                        line.Write(buffer, 0, end < 0 ? n : end);
+                        if (end >= 0) return Utf8.GetString(line.ToArray());
+                    }
+                    return null;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
         // The last maxBytes of a file as text, starting at the beginning of a line. Null if unreadable.
         public static string ReadTail(string path, int maxBytes)
         {

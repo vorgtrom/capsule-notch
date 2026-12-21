@@ -94,7 +94,7 @@ namespace Capsule
             return "idle";
         }
 
-        static int Rank(string state)
+        internal static int Rank(string state)
         {
             if (state == States.Waiting) return 0;
             if (state == States.Working) return 1;

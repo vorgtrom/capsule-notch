@@ -27,7 +27,7 @@ Free and open source. Install it with [Scoop](#get-it) or download it from the
 
 | The Music tab | News beside the capsule | Capture |
 |:---:|:---:|:---:|
-| <img src="docs/images/panel-music.png" width="300" alt="The Music tab: large artwork, the tile tinted with its colours, a wavy progress line and big controls"> | <img src="docs/images/news-pill.png" width="220" alt="A small pill beside the capsule showing the song that just started"> | <img src="docs/images/capture-chooser.png" width="300" alt="The capture window: Screenshot, Whole page and Copy text, each with its key"> |
+| <img src="docs/images/panel-music.png" width="300" alt="The Music tab: large artwork, the tile tinted with its colours, a wavy progress line and big controls"> | <img src="docs/images/news-pill.png" width="220" alt="A small pill beside the capsule showing the song that just started"> | <img src="docs/images/capture-chooser.png" width="300" alt="The capture window: Screenshot, Whole page, Copy text, Scan QR and Pin, each with its key"> |
 
 *The pictures show the solid look. On Windows 11 everything is clear glass with the windows behind blurred live. It
 follows Windows' light or dark mode, and turns solid with **Transparency effects** off or on Windows 10.*
@@ -204,11 +204,14 @@ to pick one with the keyboard.
     for models that have it).
   - Hover a row for your last prompt, the model and tokens so far, and how long its prompt cache stays warm
     ("Opus 4.8 · 1.2M tokens · ctx 64% · cache 41m").
-  - On the panel's Home tab the same rows sit under **Sessions**: click a waiting one (**Review ›**) to answer it on
-    the card, and finished ones fold into one line ("2 finished · docs, api") that opens on a click.
+  - On the panel's Home tab the same rows sit under **Sessions**, with your Codex chats among them: click a waiting one
+    (**Review ›**) to answer it on the card, or any other to open that session in the Claude or Codex app. Finished
+    ones fold into one line ("2 finished · docs, api") that opens on a click. A session you started in a terminal
+    opens in the Claude app too, which brings it in as one of its own.
   - The cache time is an estimate, counted from the latest reply: an hour on a Claude plan, 5 minutes with an API key.
     Claude doesn't publish the exact expiry.
-- **Codex:** every limit, then your latest Codex chat and its model. Once the chat records a token count, how full its
+- **Codex:** every limit, then your Codex chats: those waiting on an answer Capsule holds, those working and those that
+  finished in the last 10 minutes, each with its project, model and, once the chat records a token count, how full its
   context window is ("GPT-5 Codex · ctx 34%"), amber from 80%.
 - **The panel's Claude and Codex tiles** show the same limit as "73% used", the window's name, when it resets, where
   the numbers came from and how old they are. Old Codex log snapshots, and cached numbers after a failed check, dim
@@ -326,16 +329,18 @@ Windows notifications from Capsule's tray icon, each once per limit window. Clic
 - "Claude's 5-hour limit is at 80%. It resets at 4:51 PM." (and again at 95%)
 - "At this pace you'll hit Claude's 5-hour limit at 4:10 PM, 41 min before it resets." (from 30% used, once two checks
   in a row agree)
-- "Claude's 5-hour limit has reset." (for a limit Capsule warned you about)
+- "Claude's 5-hour limit has reset." (for a limit Capsule warned you about). If the limit cut a Claude session off, it
+  says which ("capsule was cut off and can carry on."), and a click opens that session. Capsule never continues it
+  for you.
 - "capsule is at 91% of its context. Claude Code will compact it soon." (once; again only after it drops under 80%)
 - "capsule is waiting on you, and its prompt cache goes cold in about 5 min." (for a session waiting on you with an
   hour-long cache, once per reply. An answer after that re-reads the whole conversation.)
 
 Untick **Limit alerts** in the menu to turn them off. While you focus, they wait for your break.
 
-Turn on **Notify when long turns finish** in the menu to get a notice when a Claude Code turn takes at least five
-minutes. Click it to open the panel. The switch starts off. During Focus or while Claude is in front, Capsule skips
-the notice.
+Turn on **Notify when long turns finish** in the menu to get a notice when a Claude Code or Codex turn takes at
+least five minutes. Click it to open the panel. The switch starts off. During Focus, or while the app that ran it is in
+front, Capsule skips the notice.
 
 ## The panel's tiles
 
@@ -516,17 +521,21 @@ Click the camera in the panel, choose **Capture...** in the menu, or press **Ctr
 shortcut** in Settings).
 
 1. Choose **Screenshot** for an area, **Whole page** for a whole scrolling webpage in Chrome or Edge, **Copy text** to
-   copy the words in an area, or **Scan QR** to read a QR code on the screen.
+   copy the words in an area, **Scan QR** to read a QR code on the screen, or **Pin** to keep an area in view.
 2. Drag over the area. For a webpage, drag over the page itself, down to the bottom of the browser window.
 3. For a webpage, keep the pointer over the page while it scrolls; moving it away pauses. **Stop** keeps what's
    captured so far; **Esc** or **Cancel** throws it away.
 4. Check the preview. To crop, click **Crop**, drag over the area and press Enter.
-5. Choose **Copy**, **Save PNG**, **Copy text** or **Keep on shelf**. **Retake** starts again.
+5. Choose **Copy**, **Save PNG**, **Copy text**, **Keep on shelf** or **Pin**. **Retake** starts again.
 
 **Scan QR** (Q) reads the whole screen your pointer is on, with no dragging. If it finds no code there, drag over
 the code. A card shows what each code holds: a link's site and full address with **Open** and **Copy link** (it never
 opens by itself, and only http and https links can be opened), a Wi-Fi network with **Copy password**, or any other
 text with **Copy**. Capsule reads QR codes itself, offline; nothing is sent anywhere.
+
+**Pin** (P) keeps the area you drag over on top of every window, right where it was. Drag it anywhere, scroll over it to
+resize it, press Ctrl+C to copy it, and press Esc or its × to close it. Pins are in memory only and go when Capsule
+quits, and **Hide from screen sharing** covers them.
 
 **Copy text** skips the preview: drag over the area and its text is on the clipboard, one line per line. It uses
 Windows' own text recognition, offline, in your Windows display languages. If Windows has none installed, Capsule
@@ -593,7 +602,7 @@ was lost.
 | Tool | Reads | Connects to |
 |---|---|---|
 | Claude | the Claude CLI's sign-in, `~/.claude/.credentials.json` | `api.anthropic.com/api/oauth/usage` |
-| Codex | Codex's sign-in, `~/.codex/auth.json` (or under `%CODEX_HOME%`), or the usage Codex writes to its session logs; and the end of recent session logs, to see whether a turn is running | `chatgpt.com/backend-api/wham/usage` |
+| Codex | Codex's sign-in, `~/.codex/auth.json` (or under `%CODEX_HOME%`), or the usage Codex writes to its session logs; and the start and end of recent session logs, to list your chats and see whether a turn is running | `chatgpt.com/backend-api/wham/usage` |
 | Ideas | the Notion secret you saved | `api.notion.com`, once set up |
 | GitHub checks | public pull request and Actions data, no sign-in | `api.github.com`, once you save a repository |
 | Music | local Windows media sessions: track, artwork, playback state, controls and timeline | nothing; commands go only to the local player |
@@ -631,8 +640,11 @@ redirects, so a request can't end up anywhere else.
   the session ends, and nothing in it goes into Capsule's log.
 - Each session's model and tokens come from its own log in `~/.claude/projects`, read only when it has news, and kept
   in memory.
-- Capsule reads the end of Codex's recent session logs every couple of seconds to see when a turn starts and ends,
-  and scans Codex's day folders every 15 seconds for logs written recently. Nothing from them is kept, shown or logged.
+- Capsule reads the end of Codex's recent session logs every couple of seconds to see when a turn starts and ends, with
+  the model and token counts, and each log's first line once for the chat's id and its project folder's name. It scans
+  Codex's day folders every 15 seconds for logs written recently. This is shown and held in memory only, never saved or
+  logged, and nothing else in the logs is kept.
+- Clicking a session hands its id to the Claude or Codex app as a `claude://` or `codex://` link.
 - **Usage history** reads only what's new in Claude Code's and Codex's logs every 5 minutes, and keeps the model, the
   time and the token counts per day in `usage-history.json`. It keeps project folder names and token breakdowns on
   this PC in `usage-detail.json` to show usage by project. It never stores full paths, prompts, replies, or tool

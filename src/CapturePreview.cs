@@ -41,7 +41,7 @@ namespace Capsule
         public bool IsReleased { get; private set; }
 
         // Borrows result.Image. The caller releases it after Closed. Only the crop belongs to this window.
-        public CapturePreviewWindow(CaptureResult result, Func<CaptureFrame, bool> copy = null, Func<CaptureFrame, bool> save = null, Func<CaptureFrame, string> keep = null)
+        public CapturePreviewWindow(CaptureResult result, Func<CaptureFrame, bool> copy = null, Func<CaptureFrame, bool> save = null, Func<CaptureFrame, string> keep = null, Action<CaptureFrame> pin = null)
         {
             if (result == null || result.Image == null || result.Image.Pixels == null) throw new ArgumentException("A capture image is required.", "result");
             original = result.Image;
@@ -67,6 +67,12 @@ namespace Capsule
             if (keep != null) KeepButton = AddButton(buttons, "_Keep on shelf", delegate
             {
                 if (!IsReleased) status.Text = this.keep(CurrentImage);
+            });
+            if (pin != null) AddButton(buttons, "_Pin", delegate
+            {
+                if (IsReleased) return;
+                pin(CurrentImage);
+                Close();
             });
             RetakeButton = AddButton(buttons, "_Retake", Retake);
             AddButton(buttons, "C_lose", Close);

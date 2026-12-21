@@ -285,6 +285,22 @@ namespace Capsule
             return messages;
         }
 
+        // Claude's reset message with the sessions its limit cut off: "Claude's 5-hour limit has reset. capsule-notch was cut
+        // off and can carry on."
+        internal static string WithCutOff(string text, IList<SessionStatus> cutOff)
+        {
+            if (cutOff.Count == 0) return text;
+            List<string> names = cutOff.Select(s => s.Project != "" ? s.Project : "A Claude session").Distinct().ToList();
+            if (cutOff.Count == 1) return text + " " + names[0] + " was cut off and can carry on.";
+            return text + " " + cutOff.Count + " sessions were cut off and can carry on: " + string.Join(", ", names.Take(3)) + (names.Count > 3 ? "\u2026" : ".");
+        }
+
+        // The sessions stopped by a limit.
+        internal static List<SessionStatus> CutOff(IEnumerable<SessionStatus> sessions)
+        {
+            return sessions.Where(s => s.State == States.Stopped && s.Reason == HookEvents.RateLimited).OrderByDescending(s => s.At).ToList();
+        }
+
         internal static string Owner(string provider) { return provider == "claude" ? "Claude's" : "Codex's"; }
 
         // "5-hour limit", "weekly limit", "weekly Opus limit".

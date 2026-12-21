@@ -288,7 +288,7 @@ namespace Capsule
             };
             panel.View.OptionToggled += (name, on) => Guard("settings", delegate { OnOptionToggled(name, on); });
             panel.View.JoinClicked += url => Guard("join", delegate { OpenJoin(url); });
-            panel.View.SessionClicked += id => Guard("session", delegate { OpenSessionRequest(id); });
+            panel.View.SessionClicked += row => Guard("session", delegate { OpenSession(row); });
             panel.View.MicShortcut.Chosen += delegate(string text) { Guard("mic shortcut", delegate { OnMicShortcutChosen(text); }); };
             panel.View.NotionSaved += OnNotionSaved;
             panel.View.ShortcutChosen += OnShortcutChosen;
@@ -348,6 +348,7 @@ namespace Capsule
             RegisterShortcut(config.Hotkey);
             capture = new CaptureCoordinator(CaptureVisibilityChanged);
             capture.KeepOnShelf = shelf.Keep;
+            capture.Pin = PinCapture;
             capture.ShowQr = contents =>
             {
                 var qrCard = new QrResultWindow(contents);
@@ -737,12 +738,32 @@ namespace Capsule
                     }
                     return;   // the last answer stands
                 }
-                if (t.Result == codexWorking) return;
+                Guard("codex finished alerts", CheckCodexFinished);
+                string shape = string.Join("|", codexActivity.Chats.Select(c => c.Id + c.State));
+                if (t.Result == codexWorking && shape == codexShape) return;
+                codexShape = shape;
                 if (codexWorking && !t.Result) PlayCue(Capsule.Cue.Done);   // a Codex turn finished
                 codexWorking = t.Result;
                 Guard("render", Render);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
+
+        string codexShape = "";   // which chats there are and what each is doing, to redraw when that changes
+        readonly FinishedAlerts codexFinished = new FinishedAlerts(new SessionStatus[0]);
+
+        // Each Codex chat's own "finished after 12 min", as Claude's sessions have.
+        void CheckCodexFinished()
+        {
+            var chats = codexActivity.Chats.Where(c => c.Id != "").Select(c => new SessionStatus
+                { SessionId = c.Id, State = c.State, At = c.AtMs, Project = c.Project != "" ? c.Project : "Codex" });
+            foreach (string text in codexFinished.Check(chats, config.FinishedAlerts, Quiet, CodexApp.IsInFront))
+            {
+                tray.Balloon("Capsule", text, OpenAlertPanel);
+                Log.Info("codex: finished alert shown");
+            }
+        }
+
+        List<SessionRow> CodexRows(long now) { return SessionRow.ListForCodex(codexActivity.Chats, now, id => codexPrompts.HeldFor(id) != null); }
 
         // The network is back (Wi-Fi reconnecting after sleep, say): modules whose last try got no reply try again now.
         void OnNetworkAvailabilityChanged(object sender, NetworkAvailabilityEventArgs e)
@@ -891,6 +912,12 @@ namespace Capsule
             SessionsTile tile = config.RingOn("claude") ? sessions.Tile(now, tally.For) : null;
             if (tile != null && sessions.HooksConnected && claudeHookHealth.NeedsPanelHint(now))
                 tile.Hint = "Claude: " + claudeHookHealth.Text(now);
+            if (config.RingOn("codex"))
+            {
+                List<SessionRow> chats = CodexRows(now);
+                if (tile == null && chats.Count > 0) tile = new SessionsTile();
+                if (tile != null) tile.AddCodex(chats);
+            }
             string codexHint = HookHealth.CodexPanelHint(config);
             if (config.RingOn("codex") && codexHooksConnected && codexHint != "")
             {
@@ -1405,8 +1432,11 @@ namespace Capsule
             List<string> messages = LimitAlerts.Resets(samples, provider => provider == "claude" ? claude.Current : codex.Current,
                 config.LimitAlerts, config.RingOn, now);
             if (samples.Sent.Count != sent) samples.Save(Paths.UsageSamplesFile);
-            foreach (string text in messages)
+            List<SessionStatus> cutOff = messages.Count > 0 && sessions.HooksConnected ? LimitAlerts.CutOff(sessions.All) : new List<SessionStatus>();
+            foreach (string message in messages)
             {
+                bool ofClaude = message.StartsWith(LimitAlerts.Owner("claude"), StringComparison.Ordinal);
+                string text = ofClaude ? LimitAlerts.WithCutOff(message, cutOff) : message;
                 if (Quiet)
                 {
                     Log.Info("limits: reset alert held for the break");
@@ -1414,7 +1444,9 @@ namespace Capsule
                     continue;
                 }
                 Log.Info("limits: reset alert shown");
-                tray.Balloon("Capsule", text, OpenAlertPanel);
+                // One session cut off: a click goes back to it. Otherwise the panel, which lists them.
+                string only = ofClaude && cutOff.Count == 1 ? cutOff[0].SessionId : null;
+                tray.Balloon("Capsule", text, only != null ? delegate { OpenInApp("claude", only); } : (Action)OpenAlertPanel);
             }
         }
 
@@ -1688,12 +1720,26 @@ namespace Capsule
             panel.View.ShowRings(config);
         }
 
-        // A waiting session clicked in the panel: its request, on the card, as Needs you's Review does. Nothing held for it
-        // (answered meanwhile, or asked in the app itself): nothing happens.
-        void OpenSessionRequest(string sessionId)
+        // A session clicked in the panel: the request Capsule holds for it, on the card, as Needs you's Review does; with
+        // none held (it's working or finished, or it asked in the app itself), the session in its own app.
+        void OpenSession(SessionRow row)
         {
+            PromptBroker broker = row.Provider == "codex" ? codexPrompts : prompts;
             // Requests are answered oldest first ("1 of 3"), so the card opens on the first one held.
-            if (prompts.HeldFor(sessionId) != null && prompts.Current != null) OpenHeldPrompt(prompts, prompts.Current, Clock.NowMs());
+            if (broker.HeldFor(row.SessionId) != null && broker.Current != null) OpenHeldPrompt(broker, broker.Current, Clock.NowMs());
+            else OpenInApp(row.Provider, row.SessionId);
+        }
+
+        void OpenInApp(string provider, string sessionId)
+        {
+            string url = SessionLink.Url(provider, sessionId);
+            if (url == null) return;
+            try { System.Diagnostics.Process.Start(url); }
+            catch (Exception e)   // no app takes these links
+            {
+                Log.Info("sessions: couldn't open one (" + e.GetType().Name + ")");
+                tray.Balloon("Capsule", "Opening a session needs the " + (provider == "codex" ? "Codex" : "Claude") + " desktop app.");
+            }
         }
 
         // Hide from screen sharing: the windows that show prompts, projects and notes stay out of captures. The capsule's
@@ -1705,6 +1751,21 @@ namespace Capsule
                 IntPtr h = new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle();
                 Native.ExcludeFromCapture(h, config.HideFromCapture);
             }
+            foreach (PinnedImageWindow pin in app.Windows.OfType<PinnedImageWindow>())
+                Native.ExcludeFromCapture(new System.Windows.Interop.WindowInteropHelper(pin).Handle, config.HideFromCapture);
+        }
+
+        // Keeps a capture on the screen, above other windows: where it was taken, or in the middle of the pointer's screen.
+        void PinCapture(CaptureFrame frame, RECT? area)
+        {
+            POINT at;
+            Native.GetCursorPos(out at);
+            if (area.HasValue) at = new POINT { X = (area.Value.Left + area.Value.Right) / 2, Y = (area.Value.Top + area.Value.Bottom) / 2 };
+            MonitorInfo monitor = Native.MonitorAt(at) ?? Native.Primary();
+            if (monitor == null) return;
+            var pin = new PinnedImageWindow(frame, PinnedImageWindow.FirstPlace(frame.Width, frame.Height, area ?? monitor.Work, monitor.Work));
+            Native.ExcludeFromCapture(new System.Windows.Interop.WindowInteropHelper(pin).EnsureHandle(), config.HideFromCapture);
+            pin.Show();
         }
 
         int deviceCell = -1;          // the mic-and-camera ring, or -1
@@ -1895,11 +1956,18 @@ namespace Capsule
             else
             {
                 CardModel model = shown[cell].Card(sessions, now, CultureInfo.CurrentCulture, w => PaceFor(shown[cell].Current, w), tally.For);
-                CodexChat chat = codexActivity.Latest;   // Codex's latest chat and its context, for its card
-                if (shown[cell] == codex && chat != null)
+                CodexChat latest = codexActivity.Latest;
+                if (shown[cell] == codex && latest != null)
                 {
-                    model.SessionsTitle = "Latest chat";
-                    model.SessionRows = new List<SessionRow> { SessionRow.ForCodex(chat, now) };
+                    // Its chats now, or the last one when they've all been quiet for a while.
+                    List<SessionRow> chats = CodexRows(now);
+                    if (chats.Count == 0)
+                    {
+                        model.SessionsTitle = "Latest chat";
+                        chats.Add(SessionRow.ForCodex(latest, now));
+                    }
+                    model.SessionRows = chats.Take(Sessions.MaxRows).ToList();
+                    model.MoreSessions = chats.Count - model.SessionRows.Count;
                 }
                 card.ShowBeside(model, notch.CellScreenRect(cell), notch.LeftEdge, notch.Monitor, notch.TopEdge);
             }

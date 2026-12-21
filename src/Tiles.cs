@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Capsule
 {
@@ -147,8 +149,22 @@ namespace Capsule
             int more;
             t.Rows = SessionRow.ListFor(sessions ?? new List<SessionStatus>(), now, out more, use);
             t.More = more;
-            if (t.Rows.Count == 0) t.Hint = "No active sessions";
+            if (t.Rows.Count == 0) t.Hint = NoSessions;
             return t;
+        }
+
+        const string NoSessions = "No active sessions";
+
+        // Codex's chats among Claude's sessions, in the same order (waiting, working, stopped, finished; newest first) and
+        // under the same limit. Each says it's Codex's on its second line.
+        public void AddCodex(List<SessionRow> chats)
+        {
+            if (chats.Count == 0) return;
+            foreach (SessionRow c in chats) c.Line = "Codex \u00B7 " + c.Line;
+            List<SessionRow> all = Rows.Concat(chats).OrderBy(r => Sessions.Rank(r.State)).ThenByDescending(r => r.At).ToList();
+            More += Math.Max(0, all.Count - Sessions.MaxRows);
+            Rows = all.Take(Sessions.MaxRows).ToList();
+            if (Hint == NoSessions) Hint = "";
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Capsule
 {
@@ -28,6 +29,8 @@ namespace Capsule
         // The compact row (sessions redesign): a dot for the state, the project, a short note on the right, one line of
         // what it is doing, and its context as a thin bar. The prompt, model, tokens and cache go in the hover tip.
         public string SessionId = "";
+        public string Provider = "claude";   // or "codex"
+        public long At;                  // its latest event (ms)
         public string State = States.Idle;
         public string Right = "";        // "Review ›", "2m", "stopped", "4 min ago"
         public string Line = "";         // "Needs permission: Bash", "Edited middleware.ts", "Hit a rate limit"
@@ -67,6 +70,7 @@ namespace Capsule
         static void Compact(SessionRow line, SessionStatus s, long now)
         {
             line.SessionId = s.SessionId;
+            line.At = s.At;
             line.State = s.State;
             string prompt = PromptCardModel.Safe(s.Prompt), activity = PromptCardModel.Safe(s.Activity);
             if (s.State == States.Waiting)
@@ -101,15 +105,39 @@ namespace Capsule
 
         static string Capital(string text) { return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1); }
 
-        // The Codex card's line for its latest chat: "Codex · working", then "GPT-5 Codex · ctx 34%".
+        // Codex's chats as rows, by the same rules as Claude's: those waiting on an answer Capsule holds, those working,
+        // and those finished in the last 10 minutes. waiting: whether Capsule holds a request from a chat.
+        public static List<SessionRow> ListForCodex(IEnumerable<CodexChat> chats, long now, Func<string, bool> waiting)
+        {
+            var rows = new List<SessionRow>();
+            foreach (CodexChat c in chats)
+            {
+                SessionRow row = ForCodex(c, now);
+                if (c.Id != "" && waiting(c.Id))
+                {
+                    row.State = States.Waiting;
+                    row.Status = "waiting";
+                    row.Right = "Review \u203A";
+                    row.Line = "Needs you";
+                    row.Color = Palette.Amber;
+                }
+                if (!row.Finished || now - c.AtMs <= Sessions.RecentMs) rows.Add(row);
+            }
+            return rows.OrderBy(r => Sessions.Rank(r.State)).ThenByDescending(r => r.At).ToList();
+        }
+
+        // One Codex chat: "capsule-notch · working", then "GPT-5 Codex · ctx 34%".
         public static SessionRow ForCodex(CodexChat c, long now)
         {
             var line = new SessionRow();
-            line.Project = "Codex";
+            line.Provider = "codex";
+            line.SessionId = c.Id;
+            line.At = c.AtMs;
+            line.Project = c.Project != "" ? c.Project : "Codex";
             line.Status = c.Working ? "working" : Ago(now - c.AtMs);
             line.Color = c.Working ? Palette.Text : Palette.Secondary;
             line.Usage = UsageModel.ModelName(c.Model != "" ? c.Model : "codex");
-            line.State = c.Working ? States.Working : States.Done;
+            line.State = c.State;
             line.Right = c.Working ? "working" : Ago(now - c.AtMs);
             line.Line = line.Usage;
             int percent = c.Percent;
@@ -147,7 +175,7 @@ namespace Capsule
         public string Title = "";
         public string Plan = "";
         public List<CardRow> Rows = new List<CardRow>();
-        public List<SessionRow> SessionRows;   // Claude's sessions; for Codex its latest chat, or null
+        public List<SessionRow> SessionRows;   // Claude's sessions, or Codex's chats; null for neither
         public string SessionsTitle = "Sessions";
         public int MoreSessions;
         public string SessionsHint = "";

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -345,11 +346,16 @@ namespace Capsule
             ideas.Rows.Add(new IdeaRow { Text = "Capsule: calendar module", State = IdeaRow.Saving });
             ideas.Rows.Add(new IdeaRow { Text = "Recipe app: add a shopping list", State = IdeaRow.Saved, Url = "https://app.notion.com/p/1" });
             ideas.Rows.Add(new IdeaRow { Text = "Garden planner: frost date alerts", Url = "https://app.notion.com/p/2" });
+            SessionsTile sessions = SessionsTile.From(SampleSessions(now).Take(2).ToList(), true, now, SampleUse);
+            sessions.AddCodex(SessionRow.ListForCodex(new[]
+            {
+                new CodexChat { Id = "1", Project = "garden-planner", Model = "gpt-5-codex", Working = true, AtMs = now - 20000, Context = 92000, Window = 272000 },
+            }, now, id => false));
             return new PanelModel
             {
                 Claude = UsageTile.From(claude, now, en),
                 Codex = UsageTile.From(codex, now, en),
-                Sessions = SessionsTile.From(SampleSessions(now), true, now, SampleUse),
+                Sessions = sessions,
                 Ideas = ideas,
                 Calendar = CalendarDay.Tile(SampleCalendar(now), now, TimeZoneInfo.Local, en),
             };
@@ -581,10 +587,10 @@ namespace Capsule
             }
             using (var frame = new CaptureFrame(width, height, pixels))
             {
-                var preview = new CapturePreviewWindow(new CaptureResult { Image = frame, Partial = true, Notice = "Capture stopped. The image contains the verified portion." }, delegate { return false; }, delegate { return false; });
+                var preview = new CapturePreviewWindow(new CaptureResult { Image = frame, Partial = true, Notice = "Capture stopped. The image contains the verified portion." }, delegate { return false; }, delegate { return false; }, delegate { return null; }, delegate { });
                 SaveCaptureContent(preview, dir, "capture-preview" + suffix + ".png", 920, 650);
                 var chooser = new CaptureChooser();
-                SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 590, 230);
+                SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 720, 230);
                 var qr = new QrResultWindow(new[] { QrContent.From("https://example.com/menu?table=12"), QrContent.From("WIFI:S:Cafe Guest;T:WPA;P:espresso42;;") });
                 SaveCaptureContent(qr, dir, "qr-result" + suffix + ".png", 420, 330);
                 var progress = new CaptureProgressWindow();

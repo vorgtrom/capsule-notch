@@ -172,12 +172,14 @@ namespace Capsule
             }
         }
 
+        public const string RateLimited = "Hit a rate limit";
+
         // Why a turn stopped, in words, from StopFailure's error type (Claude Code's own list).
         public static string StopReason(string error)
         {
             switch (error ?? "")
             {
-                case "rate_limit": return "Hit a rate limit";
+                case "rate_limit": return RateLimited;
                 case "authentication_failed": return "Signed out of Claude";
                 case "oauth_org_not_allowed": return "Your organization doesn't allow this sign-in";
                 case "account_on_hold": return "Your account is on hold";
