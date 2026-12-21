@@ -5,6 +5,12 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
+  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
+  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
+
+## v1.14.0
+
 - **Codex chats in your sessions list.** They sit among your Claude sessions on the panel's Home tab, and on the Codex
   card, each with its project, model and context. With **Notify when long turns finish** on, long Codex turns get the
   same notification Claude's do.
@@ -14,9 +20,6 @@ download for each one. A release takes its notes from its section here.
   stopped, and a click opens that session.
 - **Pin a screenshot.** Choose **Pin** in Capture, or in a screenshot's preview, to keep it above other windows. Drag to
   move it, scroll to resize it, Esc to close it.
-- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
-  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
-  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
 
 ## v1.13.0
 
