@@ -206,15 +206,16 @@ to pick one with the keyboard.
     for models that have it).
   - Hover a row for your last prompt, the model and tokens so far, and how long its prompt cache stays warm
     ("Opus 4.8 · 1.2M tokens · ctx 64% · cache 41m").
-  - On the panel's Home tab the same rows sit under **Sessions**, with your Codex chats among them: click a waiting one
-    (**Review ›**) to answer it on the card, or any other to open that session in the Claude or Codex app. Finished
-    ones fold into one line ("2 finished · docs, api") that opens on a click. A session you started in a terminal
+  - On the panel's Home tab, **Sessions** lists Claude and Codex together. **Review ›** opens that session's request.
+    Each agent handles requests in order. **Queued** changes to **Review ›** when it's your turn to answer that request.
+    Click other rows to open the session in the Claude or Codex app. Finished sessions fold into one line
+    ("2 finished · docs, api") that opens on a click. A Claude session you started in a terminal
     opens in the Claude app too, which brings it in as one of its own.
   - The cache time is an estimate, counted from the latest reply: an hour on a Claude plan, 5 minutes with an API key.
     Claude doesn't publish the exact expiry.
-- **Codex:** every limit, then your Codex chats: those waiting on an answer Capsule holds, those working and those that
-  finished in the last 10 minutes, each with its project, model and, once the chat records a token count, how full its
-  context window is ("GPT-5 Codex · ctx 34%"), amber from 80%.
+- **Codex** shows your limits and chats. You'll see active chats, chats waiting for an answer and those that finished
+  or were cancelled in the last 10 minutes. Each row shows the project and model. Once the chat records a token count,
+  it also shows how full the context window is ("GPT-5 Codex · ctx 34%"), amber from 80%.
 - **The panel's Claude and Codex tiles** show the same limit as "73% used", the window's name, when it resets, where
   the numbers came from and how old they are. Old Codex log snapshots, and cached numbers after a failed check, dim
   once they're over ten minutes old.
@@ -515,7 +516,7 @@ focus lengths.
 Off until you turn it on in Settings, under **Clipboard history**. The Clipboard tile then lists your last 25 copies,
 newest first, filtered by **All**, **Links**, **Images**, **Code** or **Text**. Colours such as `#30D158` show a
 swatch, code shows its first line in monospace, links show the host and path without the query, and up to 5 images
-have thumbnails. Click a row to copy it again ("Copied" confirms it), or **Clear** to empty the list.
+have thumbnails. Click a row to copy it again ("Copied" confirms it), or **Clear** to remove unpinned copies.
 
 - **Pin** a copy with the pin on its row: it stays on top, and **Clear** and newer copies leave it. Up to 10, 3 of them
   images.

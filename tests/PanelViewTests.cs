@@ -39,6 +39,7 @@ namespace Capsule
             DiskNoteIsAmberEvenBeforeSetup();
             SettingsPages();
             SessionsFold();
+            SessionReviewQueue();
             PagesScrollInsideTheWorkArea();
             SettingsAndFormsKeepThePanelOpen();
             PanelOpeningPreference();
@@ -266,6 +267,45 @@ namespace Capsule
             TestRunner.Check(HasText(view, "4 min ago") && HasText(view, "9 min ago"), "the line opens to show them");
             Click(CalendarViewTests.NamedFor(view, "docs, 4 min ago"));
             TestRunner.Eq("b", clicked, "a finished session opens too");
+        }
+
+        static void SessionReviewQueue()
+        {
+            foreach (string provider in new[] { "claude", "codex" })
+            {
+                var claude = new PromptBroker(() => false);
+                var codex = new PromptBroker(() => false);
+                PromptBroker broker = provider == "claude" ? claude : codex;
+                var first = broker.Arrive(new PromptRequest { Provider = provider, SessionId = "a" }, null, Now);
+                var second = broker.Arrive(new PromptRequest { Provider = provider, SessionId = "b" }, null, Now + 1);
+                var a = new SessionRow { Provider = provider, SessionId = "a", State = States.Waiting, Project = "First" };
+                var b = new SessionRow { Provider = provider, SessionId = "b", State = States.Waiting, Project = "Second" };
+                a.BindReview(broker);
+                b.BindReview(broker);
+                var view = new PanelView();
+                PanelModel m = Sample(0);
+                m.Sessions = new SessionsTile { Rows = new List<SessionRow> { b, a } };
+                view.Update(m);
+                Lay(view);
+                SessionRow clicked = null;
+                view.SessionClicked += row => clicked = row;
+                var queued = CalendarViewTests.NamedFor(view, "Second, Queued");
+                TestRunner.Check(queued != null && b.Review == null, provider + " marks the newer request queued");
+                Click(queued);
+                TestRunner.Check(clicked == null, "queued row cannot open another session's request");
+                Click(CalendarViewTests.NamedFor(view, "First, Review \u203A"));
+                TestRunner.Check(clicked == a && a.Review != null && NeedsYouTile.Review(a.Review, claude, codex, Now + 2) == first,
+                    "Review targets the displayed provider and request");
+                broker.Gone(first.Id);
+                TestRunner.Check(a.Review != null && NeedsYouTile.Review(a.Review, claude, codex, Now + 3) == null,
+                    "a stale session click cannot open the next request");
+                b.BindReview(broker);
+                view.Update(m);
+                Lay(view);
+                Click(CalendarViewTests.NamedFor(view, "Second, Review \u203A"));
+                TestRunner.Check(clicked == b && b.Review != null && NeedsYouTile.Review(b.Review, claude, codex, Now + 4) == second,
+                    "the queued session becomes reviewable in turn");
+            }
         }
 
         // Settings in three pages: General first; each service on Connections is one line with how it stands.

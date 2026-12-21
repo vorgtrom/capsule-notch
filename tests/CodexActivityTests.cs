@@ -16,6 +16,7 @@ namespace Capsule
         {
             StartedMeansWorking();
             EndedOrAbortedMeansIdle();
+            AbortedTurnDoesNotFinish();
             EachAliasCounts();
             OneWorkingSessionOfTwo();
             SilentForHalfAnHourMeansIdle();
@@ -232,6 +233,29 @@ namespace Capsule
             string again = TestRunner.NewTempDir();
             Log(again, Noon, "a", 1, Event("task_started"), Event("task_complete"), Event("task_started"));
             TestRunner.Check(Working(again), "the latest turn event counts: a new turn after a finished one is working");
+        }
+
+        static void AbortedTurnDoesNotFinish()
+        {
+            string home = TestRunner.NewTempDir();
+            var reader = new CodexActivity(home);
+            var alerts = new FinishedAlerts(new SessionStatus[0]);
+            Func<int, string, List<string>> observe = (minutes, evt) =>
+            {
+                Log(home, Noon, "a", minutes, Meta(), Event(evt));
+                reader.Check(Now - minutes * 60000L);
+                CodexChat chat = reader.Latest;
+                var status = new SessionStatus { SessionId = chat.Id, State = chat.State, At = chat.AtMs, Project = "demo" };
+                return alerts.Check(new[] { status }, true, false, () => false);
+            };
+            observe(15, "task_started");
+            TestRunner.Check(observe(9, "turn_aborted").Count == 0 && !reader.TurnCompleted, "no finish notification or chime after cancellation");
+            SessionRow row = SessionRow.ForCodex(reader.Latest, Now);
+            TestRunner.Check(!row.Finished && row.Right == "cancelled", "the cancelled chat stays out of the finished group");
+            TestRunner.Check(SessionRow.ListForCodex(reader.Chats, Now + 120000, id => false).Count == 0, "cancelled chats age out");
+            observe(7, "turn_started");
+            TestRunner.Check(reader.Latest.Working && !reader.Latest.Aborted, "a new turn clears cancellation");
+            TestRunner.Check(observe(0, "turn_complete").Count == 1 && reader.TurnCompleted, "a later normal finish still notifies");
         }
 
         static void EachAliasCounts()

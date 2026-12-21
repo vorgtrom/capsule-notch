@@ -30,6 +30,8 @@ namespace Capsule
         // what it is doing, and its context as a thin bar. The prompt, model, tokens and cache go in the hover tip.
         public string SessionId = "";
         public string Provider = "claude";   // or "codex"
+        internal PendingReview Review;
+        internal bool Queued;
         public long At;                  // its latest event (ms)
         public string State = States.Idle;
         public string Right = "";        // "Review ›", "2m", "stopped", "4 min ago"
@@ -38,6 +40,16 @@ namespace Capsule
         public string Tip = "";
 
         public bool Finished { get { return State == States.Done || State == States.Idle; } }
+
+        // Only the front of each provider's queue can be answered. Bind the row to that exact request.
+        internal void BindReview(PromptBroker broker)
+        {
+            HeldPrompt held = broker.HeldFor(SessionId);
+            Queued = held != null && held != broker.Current;
+            Review = held == null || Queued ? null : new PendingReview { Provider = Provider, Id = held.Id };
+            if (State == States.Waiting)
+                Right = Queued ? "Queued" : Review != null ? "Review \u203A" : "Open \u203A";
+        }
 
         // The rows the card and the panel show: waiting first, then working, then recently done or idle, at most
         // Sessions.MaxRows of them. more: how many didn't fit.
@@ -121,7 +133,7 @@ namespace Capsule
                     row.Line = "Needs you";
                     row.Color = Palette.Amber;
                 }
-                if (!row.Finished || now - c.AtMs <= Sessions.RecentMs) rows.Add(row);
+                if (row.State == States.Waiting || c.Working || now - c.AtMs <= Sessions.RecentMs) rows.Add(row);
             }
             return rows.OrderBy(r => Sessions.Rank(r.State)).ThenByDescending(r => r.At).ToList();
         }
@@ -134,11 +146,11 @@ namespace Capsule
             line.SessionId = c.Id;
             line.At = c.AtMs;
             line.Project = c.Project != "" ? c.Project : "Codex";
-            line.Status = c.Working ? "working" : Ago(now - c.AtMs);
+            line.Status = c.Aborted ? "cancelled" : c.Working ? "working" : Ago(now - c.AtMs);
             line.Color = c.Working ? Palette.Text : Palette.Secondary;
             line.Usage = UsageModel.ModelName(c.Model != "" ? c.Model : "codex");
             line.State = c.State;
-            line.Right = c.Working ? "working" : Ago(now - c.AtMs);
+            line.Right = line.Status;
             line.Line = line.Usage;
             int percent = c.Percent;
             line.ContextPercent = percent;

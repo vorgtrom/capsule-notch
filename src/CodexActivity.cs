@@ -21,7 +21,8 @@ namespace Capsule
         public string Id = "", Project = "";   // "" when its first line can't be read
         public bool Silent;   // its turn started and then went quiet: Codex crashed or was closed
 
-        public string State { get { return Working ? States.Working : Silent ? States.Idle : States.Done; } }
+        public bool Aborted;
+        public string State { get { return Working ? States.Working : Aborted ? States.Stopped : Silent ? States.Idle : States.Done; } }
 
         public int Percent { get { return SessionContext.Percent(Context, Window); } }
     }
@@ -44,6 +45,7 @@ namespace Capsule
             public long Length;
             public DateTime WrittenUtc;
             public bool Started;   // its latest turn event is a start
+            public bool Aborted;
             public bool MetaRead, Subagent;
             public string Id = "", Project = "";
             public string Model = "";
@@ -56,6 +58,7 @@ namespace Capsule
 
         // The chat written to most recently, or null.
         public CodexChat Latest { get { return chats.FirstOrDefault(); } }
+        internal bool TurnCompleted { get; private set; }   // an observed running turn ended normally this check
 
         readonly string home;
         readonly Dictionary<string, Seen> files = new Dictionary<string, Seen>(StringComparer.OrdinalIgnoreCase);
@@ -83,6 +86,7 @@ namespace Capsule
         // that can't be read now keeps what was known of it (nothing, if it was never read).
         public bool Check(long now)
         {
+            TurnCompleted = false;
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long started = TimingCounter.Start();
             try
@@ -125,7 +129,12 @@ namespace Capsule
                         if (seen == null) seen = new Seen();
                         if (!seen.MetaRead) ReadMeta(path, seen);
                         string latest = LatestTurnEvent(tail);
-                        if (latest != null) seen.Started = Starts.Contains(latest);   // none in the tail: what was known stands
+                        if (latest != null)   // none in the tail: what was known stands
+                        {
+                            if (seen.Started && (latest == "task_complete" || latest == "turn_complete")) TurnCompleted = true;
+                            seen.Started = Starts.Contains(latest);
+                            seen.Aborted = latest == "turn_aborted";
+                        }
                         string model;
                         long context, window;
                         ReadContext(tail, out model, out context, out window);
@@ -150,7 +159,7 @@ namespace Capsule
                 long at = Clock.ToMs(s.WrittenUtc);
                 bool silent = now - at > SilentMs;
                 found.Add(new CodexChat { Id = s.Id, Project = s.Project, Model = s.Model, Context = s.Context, Window = s.Window, AtMs = at,
-                    Working = s.Started && !silent, Silent = s.Started && silent });
+                    Working = s.Started && !silent, Silent = s.Started && silent, Aborted = s.Aborted });
             }
             chats = found.OrderByDescending(c => c.AtMs).ToList();
             return working;
