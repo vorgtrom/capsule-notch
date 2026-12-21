@@ -251,7 +251,7 @@ namespace Capsule
             panel.View.ClipClearRequested += delegate
             {
                 clips.ClearUnpinned();
-                panel.View.UpdateClipboard(ClipTile());
+                panel.View.UpdateClipboard(ClipTile(), cleared: true);
             };
             panel.View.ClipPinToggled += item => Guard("clipboard", delegate
             {
@@ -789,7 +789,7 @@ namespace Capsule
                 string shape = string.Join("|", codexActivity.Chats.Select(c => c.Id + c.State));
                 if (t.Result == codexWorking && shape == codexShape) return;
                 codexShape = shape;
-                if (codexWorking && !t.Result) PlayCue(Capsule.Cue.Done);   // a Codex turn finished
+                if (codexWorking && !t.Result && codexActivity.TurnCompleted) PlayCue(Capsule.Cue.Done);
                 codexWorking = t.Result;
                 Guard("render", Render);
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -971,6 +971,9 @@ namespace Capsule
                 if (tile == null) tile = new SessionsTile();
                 tile.CodexHint = "Codex: " + codexHint;
             }
+            if (tile != null)
+                foreach (SessionRow row in tile.Rows)
+                    row.BindReview(row.Provider == "codex" ? codexPrompts : prompts);
             return tile;
         }
 
@@ -1771,9 +1774,8 @@ namespace Capsule
         // none held (it's working or finished, or it asked in the app itself), the session in its own app.
         void OpenSession(SessionRow row)
         {
-            PromptBroker broker = row.Provider == "codex" ? codexPrompts : prompts;
-            // Requests are answered oldest first ("1 of 3"), so the card opens on the first one held.
-            if (broker.HeldFor(row.SessionId) != null && broker.Current != null) OpenHeldPrompt(broker, broker.Current, Clock.NowMs());
+            if (row.Queued) return;
+            if (row.Review != null) ReviewPending(row.Review);
             else OpenInApp(row.Provider, row.SessionId);
         }
 

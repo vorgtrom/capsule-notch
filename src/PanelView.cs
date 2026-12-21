@@ -550,14 +550,27 @@ namespace Capsule
         }
 
         // The Clipboard tile alone, after each copy. null: clipboard history is off.
-        public void UpdateClipboard(ClipboardTile t, ClipItem copied = null)
+        public void UpdateClipboard(ClipboardTile t, ClipItem copied = null, bool cleared = false)
         {
             if (copied != null)
             {
                 copiedClipKey = copied.Key;
                 copiedClipUntil = Clock.NowMs() + ClipCopiedMs;
             }
-            if (t == null || t.Items.Count == 0) copiedClipKey = null;
+            // The search controls can otherwise keep the entire previous tile alive through their parent.
+            var old = clipSearch.Parent as Panel;
+            if (old != null) old.Children.Clear();
+            if (clipRows != null) clipRows.Children.Clear();
+            clipRows = null;
+            if (cleared || t == null || t.Items.Count == 0)
+            {
+                // Purge the search undo stack too, but keep Undo available while editing.
+                clipSearch.IsUndoEnabled = false;
+                clipSearch.Clear();
+                clipSearch.IsUndoEnabled = true;
+            }
+            // A text key contains the full copy, even when only its first line is displayed.
+            if (copiedClipKey != null && (t == null || !t.Items.Any(i => i.Key == copiedClipKey))) copiedClipKey = null;
             clipModel = t;
             Show(clipTile, t != null);
             clipTile.Child = t != null ? ClipboardContent(t) : null;
@@ -1867,7 +1880,7 @@ namespace Capsule
         UIElement SessionButton(SessionRow s)
         {
             UIElement row = CardView.SessionLine(s, s.SessionId != "");
-            if (s.SessionId == "") return row;
+            if (s.SessionId == "" || s.Queued) return row;
             var b = (FrameworkElement)row;
             b.Cursor = Cursors.Hand;
             if (s.State != States.Waiting) b.ToolTip = (s.Tip != "" ? s.Tip + "\n" : "") + "Click to open it in " + (s.Provider == "codex" ? "Codex" : "Claude");
@@ -2073,8 +2086,6 @@ namespace Capsule
             box.Children.Add(chips);
             if (t.Items.Count > ClipRows || clipSearch.Text != "")
             {
-                var old = clipSearch.Parent as Panel;
-                if (old != null) old.Children.Clear();
                 var content = new Grid();
                 content.Children.Add(clipSearchHint);
                 content.Children.Add(clipSearch);

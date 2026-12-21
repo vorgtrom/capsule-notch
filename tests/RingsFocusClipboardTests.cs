@@ -25,6 +25,7 @@ namespace Capsule
             Clipboard();
             ClipboardCategories();
             ClipboardPins();
+            ClipboardReleasesRows();
             Welcome();
             Panel();
             Cells();
@@ -423,6 +424,30 @@ namespace Capsule
             view.ClipPinToggled += item => pinned = item;
             ClickSwitch(view, "Pin fresh 0");
             TestRunner.Eq("fresh 0", pinned == null ? null : pinned.Text, "a row's pin asks to pin it");
+        }
+
+        static void ClipboardReleasesRows()
+        {
+            foreach (string action in new[] { "clear", "disable", "keep pins" })
+            {
+                var view = new PanelView();
+                var clips = new ClipboardTile();
+                for (int i = 0; i < 6; i++) clips.Items.Add(ClipboardHistory.FromText("sample " + i, Now));
+                clips.Items[0].Pinned = action == "keep pins";
+                view.Update(new PanelModel { Clipboard = clips, Ideas = new IdeasTile() });
+                view.SelectTab("clipboard");
+                Lay(view);
+                var search = (TextBox)CalendarViewTests.NamedFor(view, "Search copies");
+                search.Text = "sample 2";
+                var row = CalendarViewTests.NamedFor(view, "Copy sample 2");
+                TestRunner.Check(row != null && row.Parent != null, "the search result is attached");
+                var remaining = new ClipboardTile { Items = clips.Items.FindAll(i => i.Pinned) };
+                if (action == "disable") view.UpdateClipboard(null);
+                else view.UpdateClipboard(remaining, cleared: true);
+                TestRunner.Check(row != null && row.Parent == null, "Clear and disable release old clipboard rows");
+                TestRunner.Check(search.Parent == null && search.Text == "" && !search.CanUndo, "search no longer retains the old tile or query");
+                if (action == "keep pins") TestRunner.Check(Texts(view).Contains("sample 0"), "Clear leaves the pinned copy visible");
+            }
         }
 
         static void Welcome()
