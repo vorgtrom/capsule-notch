@@ -328,6 +328,7 @@ namespace Capsule
         // reviewable: a waiting row says "Review ›" (the panel, where a click opens it); elsewhere it says "waiting".
         public static UIElement SessionLine(SessionRow s, bool reviewable = false)
         {
+            bool failed = s.State == States.Stopped && !s.Cancelled;
             var box = new StackPanel { Margin = new Thickness(0, 3, 0, 4), Background = Brushes.Transparent };
             var top = new DockPanel { LastChildFill = true };
             var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) };
@@ -336,10 +337,10 @@ namespace Capsule
                 dot.Stroke = NotchView.Brush(Palette.Text);
                 dot.StrokeThickness = 1.5;
             }
-            else dot.Fill = NotchView.Brush(s.State == States.Waiting ? Palette.Amber : s.State == States.Stopped ? Palette.Red : Palette.Track);
+            else dot.Fill = NotchView.Brush(s.State == States.Waiting ? Palette.Amber : failed ? Palette.Red : Palette.Track);
             DockPanel.SetDock(dot, Dock.Left);
             top.Children.Add(dot);
-            string rightColor = s.State == States.Waiting ? Palette.Amber : s.State == States.Stopped ? Palette.Red : Palette.Secondary;
+            string rightColor = s.State == States.Waiting ? Palette.Amber : failed ? Palette.Red : Palette.Secondary;
             string note = s.State == States.Waiting && !reviewable ? "waiting" : s.Right != "" ? s.Right : s.Status;
             TextBlock right = MakeText(note, 12, rightColor, s.State == States.Waiting ? FontWeights.SemiBold : FontWeights.Normal);
             right.Margin = new Thickness(8, 0, 0, 0);
@@ -351,7 +352,7 @@ namespace Capsule
             box.Children.Add(top);
             if (s.Line != "")
             {
-                TextBlock line = MakeText(s.Line, 11.5, s.State == States.Stopped ? Palette.Red : Palette.Secondary, FontWeights.Normal);
+                TextBlock line = MakeText(s.Line, 11.5, failed ? Palette.Red : Palette.Secondary, FontWeights.Normal);
                 line.Margin = new Thickness(16, 1, 0, 0);
                 box.Children.Add(line);
             }

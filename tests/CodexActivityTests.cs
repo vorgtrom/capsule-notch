@@ -252,6 +252,9 @@ namespace Capsule
             TestRunner.Check(observe(9, "turn_aborted").Count == 0 && !reader.TurnCompleted, "no finish notification or chime after cancellation");
             SessionRow row = SessionRow.ForCodex(reader.Latest, Now);
             TestRunner.Check(!row.Finished && row.Right == "cancelled", "the cancelled chat stays out of the finished group");
+            Func<SessionRow, bool> red = r => ((System.Windows.Controls.StackPanel)CardView.SessionLine(r)).Children.OfType<System.Windows.Controls.DockPanel>().First()
+                .Children.OfType<System.Windows.Controls.TextBlock>().Any(t => t.Foreground.ToString() == NotchView.Brush(Palette.Red).ToString());
+            TestRunner.Check(!red(row) && red(new SessionRow { State = States.Stopped, Right = "stopped" }), "a cancelled chat is grey; one stopped by an error is red");
             TestRunner.Check(SessionRow.ListForCodex(reader.Chats, Now + 120000, id => false).Count == 0, "cancelled chats age out");
             observe(7, "turn_started");
             TestRunner.Check(reader.Latest.Working && !reader.Latest.Aborted, "a new turn clears cancellation");
