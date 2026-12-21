@@ -23,7 +23,7 @@ namespace Capsule
         public const double ShadowMargin = 20;
         public const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
         const string RefreshGlyph = "\uE72C", SettingsGlyph = "\uE713", BackGlyph = "\uE72B";   // U+E72C Refresh, U+E713 Settings, U+E72B Back: the icon fonts' glyphs, kept as escapes because the characters themselves are invisible and a rewrite can drop them
-        const string LinkGlyph = "\uE71B", TextGlyph = "\uE8A5", CodeGlyph = "\uE943", MinusSign = "\u2013";
+        const string LinkGlyph = "\uE71B", TextGlyph = "\uE8A5", CodeGlyph = "\uE943", PinGlyph = "\uE718", PinnedGlyph = "\uE840", MinusSign = "\u2013";
         const string SecretSavedHint = "Saved. Paste a new one to replace it.";
         const string ClientSecretSavedHint = "Secret saved. Paste a new one to replace it.";
         const string ClientHint = "From your own Google Cloud OAuth client (Desktop app). Or paste its downloaded JSON into Client ID: it fills both.";
@@ -77,7 +77,10 @@ namespace Capsule
         readonly ShelfView shelfTile = new ShelfView();
         ClipboardTile clipModel;
         ClipKind? clipFilter;   // null: every kind
-        bool clipExpanded;      // every copy, not just the first ClipRows
+        bool clipExpanded;      // every copy, not just the pinned ones and the first ClipRows others
+        readonly TextBox clipSearch = new TextBox();   // kept through redraws, so typing in it goes on
+        readonly TextBlock clipSearchHint = new TextBlock();
+        StackPanel clipRows;    // the copies listed, redrawn alone while you type
         const int ClipRows = 5, ClipCopiedMs = 1200;
         string copiedClipKey;
         long copiedClipUntil;
@@ -141,6 +144,7 @@ namespace Capsule
         public event Action GoogleLinkFetch;               // Get link: Google Calendar's settings open, and the iCal address is saved when it's copied
         public event Action Resized;                       // the content changed size outside Update
         public event Action<string> FocusCommand;          // "start", "pause", "resume", "skip" or "stop"
+        public event Action<ClipItem> ClipPinToggled;
         public event Action<ClipItem> ClipCopyRequested;   // a copy clicked: back onto the clipboard
         public event Action ClipClearRequested;
         public event Action<string, bool> RingToggled;     // a ring's name, and whether it is now on
@@ -229,6 +233,20 @@ namespace Capsule
             ideasContent.Children.Add(ideasRows);
             ideasContent.Children.Add(ideasFooter);
             ideasTile.Child = ideasContent;
+
+            clipSearchHint.Text = "Search copies…";
+            clipSearchHint.IsHitTestVisible = false;
+            clipSearchHint.VerticalAlignment = VerticalAlignment.Center;
+            Plain(clipSearch);
+            System.Windows.Automation.AutomationProperties.SetName(clipSearch, "Search copies");
+            clipSearch.TextChanged += delegate
+            {
+                clipSearchHint.Visibility = clipSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (clipModel == null || clipRows == null) return;
+                FillClipRows(0);
+                Relayout();
+                RaiseResized();
+            };
 
             BuildSettings();
 
@@ -415,6 +433,10 @@ namespace Capsule
             secretBox.CaretBrush = NotchView.Brush(Palette.Text);
             clientIdBox.CaretBrush = NotchView.Brush(Palette.Text);
             clientSecretBox.CaretBrush = NotchView.Brush(Palette.Text);
+            clipSearch.CaretBrush = clipSearch.Foreground = NotchView.Brush(Palette.Text);
+            clipSearchHint.Foreground = NotchView.Brush(Palette.Secondary);
+            clipSearchHint.FontSize = 13;
+            clipSearchHint.FontFamily = clipSearch.FontFamily;
             ideaHint.Foreground = NotchView.Brush(Palette.Secondary);
             ideaHint.FontSize = 13;
             ideaHint.FontFamily = ideaBox.FontFamily;
@@ -606,6 +628,7 @@ namespace Capsule
         // The tab the panel opens on: Home while something waits on you, otherwise the one "Open panel with" names.
         public void SelectStartTab()
         {
+            clipSearch.Clear();   // the last search isn't left hiding copies
             string start = HomeTab;
             if (shownReviews.Count == 0 && (panelHome == "calendar" || panelHome == "weather" || panelHome == "clipboard")) start = panelHome;
             SelectTab(start);
@@ -1986,12 +2009,43 @@ namespace Capsule
             return b;
         }
 
-        // The Clipboard tile: Clear, a filter by kind, and the copies, each copied back by a click.
+        // The copies the filter and the search leave.
+        List<ClipItem> ClipMatches()
+        {
+            string search = clipSearch.Text.Trim();
+            return clipModel.Items.FindAll(i => ClipboardHistory.Matches(i.Kind, clipFilter) && ClipboardHistory.Contains(i, search));
+        }
+
+        // How many of them show: the pinned ones and ClipRows others, or all.
+        int ClipShown(List<ClipItem> list) { return clipExpanded ? list.Count : Math.Min(ClipRows + list.Count(i => i.Pinned), list.Count); }
+
+        void FillClipRows(long copiedHold)
+        {
+            clipRows.Children.Clear();
+            List<ClipItem> list = ClipMatches();
+            int shown = ClipShown(list), folded = ClipRows + list.Count(i => i.Pinned);
+            if (list.Count == 0)
+                clipRows.Children.Add(CardView.MakeText(clipSearch.Text.Trim() != "" ? "No copies match" : "None of this kind yet", 12, Palette.Secondary, FontWeights.Normal));
+            for (int i = 0; i < shown; i++) clipRows.Children.Add(ClipLine(list[i], list[i].Key == copiedClipKey ? copiedHold : 0));
+            if (list.Count <= folded) return;
+            Border more = LinkButton(clipExpanded ? "Show fewer" : "Show all " + list.Count, delegate
+            {
+                clipExpanded = !clipExpanded;
+                UpdateClipboard(clipModel);
+                RaiseResized();
+            });
+            more.HorizontalAlignment = HorizontalAlignment.Left;
+            more.Margin = new Thickness(-4, 2, 0, 0);
+            clipRows.Children.Add(more);
+        }
+
+        // The Clipboard tile: Clear, a filter by kind, a search once there are more copies than fit, and the copies, each
+        // copied back by a click.
         UIElement ClipboardContent(ClipboardTile t)
         {
             var box = new StackPanel();
             var top = new DockPanel { LastChildFill = false };
-            if (t.Items.Count > 0)
+            if (t.Items.Any(i => !i.Pinned))
             {
                 Border clear = LinkButton("Clear", delegate { if (ClipClearRequested != null) ClipClearRequested(); });
                 clear.Margin = new Thickness(0, -3, -4, 0);
@@ -1999,8 +2053,8 @@ namespace Capsule
                 top.Children.Add(clear);
             }
             top.Children.Add(TileHeader("Clipboard"));
-            List<ClipItem> list = t.Items.FindAll(i => ClipboardHistory.Matches(i.Kind, clipFilter));
-            int shown = clipExpanded ? list.Count : Math.Min(ClipRows, list.Count);
+            List<ClipItem> list = ClipMatches();
+            int shown = ClipShown(list);
             long hold = copiedClipUntil - Clock.NowMs();
             bool showCopied = copiedClipKey != null && hold > 0;
             if (showCopied && !list.Take(shown).Any(i => i.Key == copiedClipKey)) top.Children.Add(ClipboardCopied(hold));
@@ -2017,20 +2071,20 @@ namespace Capsule
             chips.Children.Add(Chip("Code", ClipKind.Code));
             chips.Children.Add(Chip("Text", ClipKind.Text));
             box.Children.Add(chips);
-            if (list.Count == 0) box.Children.Add(CardView.MakeText("None of this kind yet", 12, Palette.Secondary, FontWeights.Normal));
-            for (int i = 0; i < shown; i++) box.Children.Add(ClipLine(list[i], showCopied && list[i].Key == copiedClipKey ? hold : 0));
-            if (list.Count > ClipRows)
+            if (t.Items.Count > ClipRows || clipSearch.Text != "")
             {
-                Border more = LinkButton(clipExpanded ? "Show fewer" : "Show all " + list.Count, delegate
-                {
-                    clipExpanded = !clipExpanded;
-                    UpdateClipboard(clipModel);
-                    RaiseResized();
-                });
-                more.HorizontalAlignment = HorizontalAlignment.Left;
-                more.Margin = new Thickness(-4, 2, 0, 0);
-                box.Children.Add(more);
+                var old = clipSearch.Parent as Panel;
+                if (old != null) old.Children.Clear();
+                var content = new Grid();
+                content.Children.Add(clipSearchHint);
+                content.Children.Add(clipSearch);
+                var field = new Border { Background = NotchView.Brush(Palette.Track), Margin = new Thickness(0, 2, 0, 6) };
+                Field(field, content);
+                box.Children.Add(field);
             }
+            clipRows = new StackPanel();
+            FillClipRows(showCopied ? hold : 0);
+            box.Children.Add(clipRows);
             return box;
         }
 
@@ -2064,6 +2118,12 @@ namespace Capsule
         UIElement ClipLine(ClipItem item, long copiedHold)
         {
             var line = new DockPanel { LastChildFill = true };
+            Border pin = IconButton(item.Pinned ? PinnedGlyph : PinGlyph, item.Pinned ? "Unpin" : "Pin: keep it on top", delegate { if (ClipPinToggled != null) ClipPinToggled(item); });
+            pin.Padding = new Thickness(5, 2, 5, 2);
+            pin.Opacity = item.Pinned ? 1 : 0;   // the others' pins show under the pointer
+            System.Windows.Automation.AutomationProperties.SetName(pin, (item.Pinned ? "Unpin " : "Pin ") + item.Preview);
+            DockPanel.SetDock(pin, Dock.Right);
+            line.Children.Add(pin);
             if (copiedHold > 0)
             {
                 TextBlock copied = ClipboardCopied(copiedHold);
@@ -2095,6 +2155,11 @@ namespace Capsule
             Border row = Button(line, delegate { if (ClipCopyRequested != null) ClipCopyRequested(item); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(4, 3, 4, 3));
             row.Margin = new Thickness(-4, 0, -4, 0);
             row.ToolTip = "Copy";
+            if (!item.Pinned)
+            {
+                row.MouseEnter += delegate { pin.Opacity = 1; };
+                row.MouseLeave += delegate { pin.Opacity = 0; };
+            }
             System.Windows.Automation.AutomationProperties.SetName(row, "Copy " + (item.Kind == ClipKind.Image ? "image " : "") + item.Preview);
             return row;
         }

@@ -147,8 +147,10 @@ namespace Capsule
             clips.Items.Add(ClipboardHistory.FromText("Meeting moved to 3:30, same room", now));
             clips.Items.Add(ClipboardHistory.FromText("rgb(255, 69, 58)", now));
             clips.Items.Add(ClipboardHistory.FromText("ssh deploy@staging.example.com", now));
+            clips.Items[0].Pinned = true;
             panel.Clipboard = clips;
             SavePanel(dir, "panel-focus" + suffix + ".png", panel, false, "focus");
+            SavePanel(dir, "panel-clipboard" + suffix + ".png", panel, false, "clipboard");
             var focusCard = new CardView();
             focusCard.ShowFocus(FocusTile.From(timer, now, en), true);
             focusCard.SetPointer(48);
@@ -593,6 +595,7 @@ namespace Capsule
                 SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 720, 230);
                 var qr = new QrResultWindow(new[] { QrContent.From("https://example.com/menu?table=12"), QrContent.From("WIFI:S:Cafe Guest;T:WPA;P:espresso42;;") });
                 SaveCaptureContent(qr, dir, "qr-result" + suffix + ".png", 420, 330);
+                SaveCaptureContent(new WelcomeWindow(new WelcomeState { ClaudeHere = true, ClaudeConnected = true, CodexHere = true }, HotkeyText.Default), dir, "welcome" + suffix + ".png", 500, 600);
                 var progress = new CaptureProgressWindow();
                 progress.Update(new CaptureProgress { FrameCount = 7, Rows = 2400, Paused = true, Status = "Move the pointer inside the selected area." });
                 SaveCaptureContent(progress, dir, "capture-progress" + suffix + ".png", 360, 130);

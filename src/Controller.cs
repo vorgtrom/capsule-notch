@@ -19,7 +19,7 @@ namespace Capsule
     {
         const long ClaudeActiveMs = 60 * 1000, ClaudeIdleMs = 300 * 1000, CodexEveryMs = 300 * 1000, HiggsfieldEveryMs = 600 * 1000;
         const int CmdRefresh = 1, CmdShow = 2, CmdHooks = 3, CmdAutostart = 4, CmdFolder = 5, CmdQuit = 6, CmdUpdate = 7, CmdCheckUpdates = 8, CmdCodexHooks = 9, CmdLimitAlerts = 10, CmdSounds = 11, CmdFocus = 12, CmdCapture = 13;
-        const int CmdFinishedAlerts = 14;
+        const int CmdFinishedAlerts = 14, CmdWelcome = 15;
         const string ScoopUpdateCommand = "scoop update capsule";
 
         readonly Application app;
@@ -104,14 +104,9 @@ namespace Capsule
         public void Start()
         {
             config = Config.Load(Paths.ConfigFile);
-            if (!config.FirstRunDone)
+            bool firstRun = !config.FirstRunDone;
+            if (firstRun)
             {
-                if (MessageBox.Show("Start Capsule automatically when you sign in to Windows? You can change this later in the tray menu.",
-                    "Capsule", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-                {
-                    try { Autostart.Set(true, ExePath()); }
-                    catch (Exception e) { Log.Error("start with Windows", e); }
-                }
                 config.FirstRunDone = true;
                 config.Save(Paths.ConfigFile);
             }
@@ -255,9 +250,15 @@ namespace Capsule
             panel.View.ClipCopyRequested += delegate(ClipItem item) { Guard("clipboard", delegate { CopyBack(item); }); };
             panel.View.ClipClearRequested += delegate
             {
-                clips.Clear();
+                clips.ClearUnpinned();
                 panel.View.UpdateClipboard(ClipTile());
             };
+            panel.View.ClipPinToggled += item => Guard("clipboard", delegate
+            {
+                if (!clips.TogglePin(item))
+                    tray.Balloon("Capsule", "You can pin " + ClipboardHistory.MaxPinned + " copies, " + ClipboardHistory.MaxPinnedImages + " of them images. Unpin one first.");
+                panel.View.UpdateClipboard(ClipTile());
+            });
             panel.View.RingToggled += delegate(string name, bool on) { Guard("rings", delegate { OnRingToggled(name, on); }); };
             panel.View.ClipboardToggled += delegate(bool on) { Guard("clipboard", delegate { OnClipboardToggled(on); }); };
             panel.View.ClaudeRenewalToggled += on => Guard("Claude renewal setting", delegate
@@ -270,16 +271,7 @@ namespace Capsule
             panel.View.FocusLengthChanged += delegate(string which, int minutes) { Guard("focus", delegate { OnFocusLength(which, minutes); }); };
             panel.View.FocusQuietToggled += delegate(bool on) { Guard("focus", delegate { OnFocusQuiet(on); }); };
             card.View.FocusCommand += delegate(string command) { Guard("focus", delegate { OnFocusCommand(command); }); };
-            panel.View.SettingsClicked += delegate
-            {
-                panel.View.ShowRings(config);
-                panel.View.ShowSettings(SecretStore.Exists(Paths.NotionSecretFile), config.NotionDatabase, config.Hotkey, config.CaptureHotkey, capture.ShortcutRegistered);
-                panel.View.ShowGoogle(calendar.Settings());
-                ShowHiggsfieldIfOpen();
-                panel.View.ShowWeatherSettings(config.WeatherPlace, config.WeatherUnits, true);
-                panel.View.ShowGitHubSettings(config.GitHubRepo);
-                panel.View.MicShortcut.Show(config.MicHotkey, micRegistered);
-            };
+            panel.View.SettingsClicked += ShowSettings;
             panel.View.AskClaude += delegate(string text, bool code) { Guard("ask claude", delegate { OnAskClaude(text, code); }); };
             panel.View.AutostartOn = delegate
             {
@@ -417,6 +409,61 @@ namespace Capsule
             promptServer = new PromptServer(PromptPipe.Name, OnPromptArrived);
             Log.Info(promptServer.Start() ? "prompts: listening" : "prompts: not listening; Claude asks in the app as usual");
             Log.Info("started");
+            if (firstRun) Guard("welcome", ShowWelcome);
+        }
+
+        WelcomeWindow welcome;
+
+        // The welcome: on the first run, or from the menu. Its buttons do what the menu's own items do.
+        void ShowWelcome()
+        {
+            if (welcome != null) { welcome.Activate(); return; }
+            welcome = new WelcomeWindow(WelcomeNow(), config.Hotkey);
+            welcome.Connect = provider =>
+            {
+                if (provider == "codex") { if (!HookSetup.IsConnected(Paths.CodexHooks)) ToggleCodexHooks(); }
+                else if (!sessions.HooksConnected) ToggleHooks(false);
+                return WelcomeNow();
+            };
+            welcome.SetAutostart = on =>
+            {
+                try { Autostart.Set(on, ExePath()); }
+                catch (Exception e) { Log.Error("start with Windows", e); }
+                return WelcomeNow();
+            };
+            welcome.SettingsRequested += () => Guard("welcome", delegate
+            {
+                welcome.Close();
+                OpenPanel(false);
+                ShowSettings();
+                panel.View.ShowSettingsPage("connections");
+            });
+            welcome.Closed += delegate { welcome = null; };
+            welcome.Show();
+        }
+
+        WelcomeState WelcomeNow()
+        {
+            bool autostart = false;
+            try { autostart = Autostart.IsEnabled(); }
+            catch (Exception) { }
+            codexHooksConnected = HookSetup.ConnectedState(Paths.CodexHooks) ?? codexHooksConnected;
+            return new WelcomeState
+            {
+                ClaudeHere = Directory.Exists(Paths.ClaudeDir), ClaudeConnected = sessions.HooksConnected,
+                CodexHere = Directory.Exists(Paths.CodexHome), CodexConnected = codexHooksConnected, Autostart = autostart,
+            };
+        }
+
+        void ShowSettings()
+        {
+            panel.View.ShowRings(config);
+            panel.View.ShowSettings(SecretStore.Exists(Paths.NotionSecretFile), config.NotionDatabase, config.Hotkey, config.CaptureHotkey, capture.ShortcutRegistered);
+            panel.View.ShowGoogle(calendar.Settings());
+            ShowHiggsfieldIfOpen();
+            panel.View.ShowWeatherSettings(config.WeatherPlace, config.WeatherUnits, true);
+            panel.View.ShowGitHubSettings(config.GitHubRepo);
+            panel.View.MicShortcut.Show(config.MicHotkey, micRegistered);
         }
 
         static DispatcherTimer NewTimer(int ms, Action action, TimingCounter timing = null)
@@ -929,7 +976,7 @@ namespace Capsule
 
         ClipboardTile ClipTile()
         {
-            return config.ClipboardHistory ? new ClipboardTile { Items = new List<ClipItem>(clips.Items) } : null;
+            return config.ClipboardHistory ? new ClipboardTile { Items = clips.Listed() } : null;
         }
 
         // ---- Rings, the focus timer and the clipboard ----
@@ -2055,6 +2102,7 @@ namespace Capsule
                 new MenuItemSpec { Disabled = true, Text = codexHooksConnected ? HookHealth.CodexMenuText(config, now) : "Hooks disconnected" },
                 new MenuItemSpec { Id = CmdAutostart, Text = "Start with Windows", Checked = autostart },
                 new MenuItemSpec { Id = CmdFolder, Text = "Open data folder" },
+                new MenuItemSpec { Id = CmdWelcome, Text = "How Capsule works" },
             });
             items.Add(new MenuItemSpec { Id = CmdLimitAlerts, Text = "Limit alerts", Checked = config.LimitAlerts });
             items.Add(new MenuItemSpec { Id = CmdSounds, Text = "Sounds", Checked = config.Sounds });
@@ -2087,6 +2135,9 @@ namespace Capsule
                 case CmdAutostart:
                     try { Autostart.Set(!autostart, ExePath()); }
                     catch (Exception e) { Log.Error("start with Windows", e); }
+                    break;
+                case CmdWelcome:
+                    ShowWelcome();
                     break;
                 case CmdFolder:
                     System.Diagnostics.Process.Start("explorer.exe", "\"" + Paths.DataDir + "\"");

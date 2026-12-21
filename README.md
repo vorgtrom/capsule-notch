@@ -109,7 +109,9 @@ Only exclusions survive updates and rebuilds. All the source is in this repo, so
 
 ## Use
 
-On first run, Capsule asks whether to start with Windows. **No** is the default; change it in the menu any time.
+On first run, a welcome shows how the capsule is used and offers to connect Claude Code and Codex (the ones on your PC),
+open Settings and start with Windows. Nothing is on until you click it, and **How Capsule works** in the menu brings it
+back any time.
 
 | Do this | And |
 |---|---|
@@ -159,7 +161,7 @@ Ctrl+Alt+N opens Ideas, and dragging a file onto the capsule opens Shelf. Tab to
 to pick one with the keyboard.
 
 **The menu** has **Refresh now**, **Capture...**, **Show notch**, Connect / Disconnect for Claude Code and Codex,
-**Start with Windows**, **Open data folder**, **Limit alerts**, **Sounds**, **Start focus**, **Check for updates**
+**Start with Windows**, **Open data folder**, **How Capsule works**, **Limit alerts**, **Sounds**, **Start focus**, **Check for updates**
 (downloaded copies) and **Quit Capsule**.
 
 ## Claude and Codex
@@ -514,6 +516,12 @@ Off until you turn it on in Settings, under **Clipboard history**. The Clipboard
 newest first, filtered by **All**, **Links**, **Images**, **Code** or **Text**. Colours such as `#30D158` show a
 swatch, code shows its first line in monospace, links show the host and path without the query, and up to 5 images
 have thumbnails. Click a row to copy it again ("Copied" confirms it), or **Clear** to empty the list.
+
+- **Pin** a copy with the pin on its row: it stays on top, and **Clear** and newer copies leave it. Up to 10, 3 of them
+  images.
+- **Search** appears once there are more than five copies. It looks through each whole copy, not just the line shown.
+
+Pins are in memory only, like the rest, so they go when Capsule quits.
 
 ### Screenshots and scrolling webpages
 

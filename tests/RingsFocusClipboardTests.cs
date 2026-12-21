@@ -24,6 +24,8 @@ namespace Capsule
             Focus();
             Clipboard();
             ClipboardCategories();
+            ClipboardPins();
+            Welcome();
             Panel();
             Cells();
         }
@@ -363,6 +365,82 @@ namespace Capsule
             history.Add(ClipboardHistory.FromText("An ordinary note.", Now));
             TestRunner.Eq("Text,Colour", string.Join(",", history.Filtered(ClipKind.Text).Select(item => item.Kind)),
                 "the Text filter keeps colour swatches and excludes code");
+        }
+
+        static void ClipboardPins()
+        {
+            var h = new ClipboardHistory();
+            ClipItem a = ClipboardHistory.FromText("alpha\nhidden needle", Now);
+            h.Add(a);
+            TestRunner.Check(h.TogglePin(a) && a.Pinned, "pinned");
+            for (int i = 0; i < 40; i++) h.Add(ClipboardHistory.FromText("n" + i, Now));
+            TestRunner.Check(h.Items.Count == ClipboardHistory.MaxItems && h.Listed()[0].Text == a.Text && h.Listed()[1].Text == "n39", "a pin outlasts the limit and lists first");
+            h.Add(ClipboardHistory.FromText(a.Text, Now));
+            TestRunner.Check(h.Items[0].Pinned, "copied again, it stays pinned");
+            for (int i = 0; i < ClipboardHistory.MaxPinned - 1; i++) TestRunner.Check(h.TogglePin(h.Items[i + 1]), "room for another pin");
+            TestRunner.Check(!h.TogglePin(h.Items.First(i => !i.Pinned)), "no more than ten");
+            h.ClearUnpinned();
+            TestRunner.Eq(ClipboardHistory.MaxPinned, h.Items.Count, "Clear keeps the pinned");
+
+            var images = new ClipboardHistory();
+            for (int i = 0; i < ClipboardHistory.MaxPinnedImages; i++)
+            {
+                var shot = new ClipItem { Kind = ClipKind.Image, Key = "p" + i, Png = new byte[ClipboardHistory.MaxImageBytes] };
+                images.Add(shot);
+                TestRunner.Check(images.TogglePin(shot), "an image pinned");
+            }
+            var next = new ClipItem { Kind = ClipKind.Image, Key = "next", Png = new byte[ClipboardHistory.MaxImageBytes] };
+            images.Add(next);
+            TestRunner.Check(images.Items.Count == 4 && images.Items[0] == next && !images.TogglePin(next), "pinned images leave room for a new one, which can't be pinned too");
+
+            TestRunner.Check(ClipboardHistory.Contains(a, "NEEDLE") && !ClipboardHistory.Contains(a, "beta"), "the search reads the whole copy, in any case");
+
+            h.TogglePin(h.Items[1]);
+            TestRunner.Eq(ClipboardHistory.MaxPinned - 1, h.Items.Count(i => i.Pinned), "unpinned");
+            h.ClearUnpinned();
+            var clips = new ClipboardTile { Items = h.Listed() };
+            for (int i = 0; i < 8; i++) clips.Items.Add(ClipboardHistory.FromText("fresh " + i, Now));
+            var view = new PanelView();
+            view.Update(new PanelModel { Clipboard = clips, Ideas = new IdeasTile() });
+            view.SelectTab("clipboard");
+            Lay(view);
+            TestRunner.Check(Texts(view).Contains("fresh 3") && !Texts(view).Contains("fresh 6"), "pins don't push the newest copies out of the first rows");
+            TextBox search = All(view).OfType<TextBox>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Search copies");
+            search.Text = "needle";
+            Lay(view);
+            TestRunner.Check(Texts(view).Contains("alpha hidden needle") && !Texts(view).Contains("fresh 0"), "typing narrows the list");
+            view.UpdateClipboard(clips);
+            Lay(view);
+            TestRunner.Check(All(view).Contains(search) && search.Text == "needle", "a new copy leaves the search as it was");
+            search.Text = "nothing like it";
+            Lay(view);
+            TestRunner.Check(Texts(view).Contains("No copies match"), "no match says so");
+            view.SelectStartTab();
+            TestRunner.Eq("", search.Text, "opening the panel again starts without a search");
+            view.SelectTab("clipboard");
+            Lay(view);
+            ClipItem pinned = null;
+            view.ClipPinToggled += item => pinned = item;
+            ClickSwitch(view, "Pin fresh 0");
+            TestRunner.Eq("fresh 0", pinned == null ? null : pinned.Text, "a row's pin asks to pin it");
+        }
+
+        static void Welcome()
+        {
+            string connected = null;
+            var window = new WelcomeWindow(new WelcomeState { ClaudeHere = true }, "Ctrl+Alt+N");
+            window.Connect = provider => { connected = provider; return new WelcomeState { ClaudeHere = true, ClaudeConnected = true, Autostart = true }; };
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            Lay(content);
+            TestRunner.Check(Texts(content).Contains("Claude Code") && !Texts(content).Contains("Codex") && Texts(content).Contains("Ctrl+Alt+N"), "only the apps on this PC are offered");
+            Func<string, Button> button = name => All(content).OfType<Button>().FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == name);
+            TestRunner.Check(button("Start with Windows: Turn on") != null, "starting with Windows is off until turned on");
+            button("Claude Code: Connect").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Lay(content);
+            TestRunner.Check(connected == "claude" && Texts(content).Contains("Connected") && button("Claude Code: Connect") == null && button("Start with Windows: Turn off") != null,
+                "Connect connects, and the rows show how things stand now");
+            window.Close();
         }
 
         static void Panel()
