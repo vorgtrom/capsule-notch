@@ -1838,7 +1838,19 @@ namespace Capsule
 
         bool finishedOpen;   // the folded "2 finished" line opened
 
-        public event Action<string> SessionClicked;   // a waiting session's id: open its request
+        public event Action<SessionRow> SessionClicked;   // a waiting one: its request; any other: the session in its app
+
+        // A session's row, which a click opens.
+        UIElement SessionButton(SessionRow s)
+        {
+            UIElement row = CardView.SessionLine(s, s.SessionId != "");
+            if (s.SessionId == "") return row;
+            var b = (FrameworkElement)row;
+            b.Cursor = Cursors.Hand;
+            if (s.State != States.Waiting) b.ToolTip = (s.Tip != "" ? s.Tip + "\n" : "") + "Click to open it in " + (s.Provider == "codex" ? "Codex" : "Claude");
+            b.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) { e.Handled = true; if (SessionClicked != null) SessionClicked(s); };
+            return row;
+        }
 
         // Waiting, working and stopped sessions each get a row; finished ones fold into one line that opens on a click.
         UIElement SessionsContent(SessionsTile t)
@@ -1851,15 +1863,7 @@ namespace Capsule
             foreach (SessionRow s in t.Rows)
             {
                 if (s.Finished) { finished.Add(s); continue; }
-                UIElement row = CardView.SessionLine(s, s.SessionId != "");
-                if (s.State == States.Waiting && s.SessionId != "")
-                {
-                    string id = s.SessionId;
-                    var b = (FrameworkElement)row;
-                    b.Cursor = Cursors.Hand;
-                    b.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) { e.Handled = true; if (SessionClicked != null) SessionClicked(id); };
-                }
-                box.Children.Add(row);
+                box.Children.Add(SessionButton(s));
             }
             if (finished.Count > 0)
             {
@@ -1884,7 +1888,7 @@ namespace Capsule
                     };
                     box.Children.Add(line);
                 }
-                if (open) foreach (SessionRow f in finished) box.Children.Add(CardView.SessionLine(f));
+                if (open) foreach (SessionRow f in finished) box.Children.Add(SessionButton(f));
             }
             if (t.More > 0) box.Children.Add(CardView.MakeText("+" + t.More + " more", 12, Palette.Secondary, FontWeights.Normal));
             return box;

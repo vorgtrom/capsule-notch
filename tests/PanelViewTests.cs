@@ -258,12 +258,14 @@ namespace Capsule
             Lay(view);
             TestRunner.Check(HasText(view, "2 finished · docs, api") && !HasText(view, "4 min ago"), "finished sessions fold into one line");
             string clicked = null;
-            view.SessionClicked += id => clicked = id;
+            view.SessionClicked += row => clicked = row.SessionId;
             Click(CalendarViewTests.NamedFor(view, "web, Review ›"));
             TestRunner.Eq("a", clicked, "a waiting session asks for its request");
             Click(CalendarViewTests.NamedFor(view, "2 finished sessions"));
             Lay(view);
             TestRunner.Check(HasText(view, "4 min ago") && HasText(view, "9 min ago"), "the line opens to show them");
+            Click(CalendarViewTests.NamedFor(view, "docs, 4 min ago"));
+            TestRunner.Eq("b", clicked, "a finished session opens too");
         }
 
         // Settings in three pages: General first; each service on Connections is one line with how it stands.

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Capsule
@@ -33,6 +35,8 @@ namespace Capsule
             TheFullScanStopsAtNinetyDays();
             LatestChatsContext();
             LatestChatBeforeItsFirstCount();
+            EachChat();
+            CodexAmongSessions();
         }
 
         static string TurnContext(string model)
@@ -67,6 +71,72 @@ namespace Capsule
             SessionRow row = SessionRow.ForCodex(chat, Now);
             TestRunner.Check(row.Usage == "GPT-5 Codex" && row.Context == "ctx 90%" && row.ContextHigh && row.Status == "working", "the card's line: model, context in amber, working");
             TestRunner.Check(new CodexActivity(TestRunner.NewTempDir()).Latest == null, "no logs: no latest chat");
+        }
+
+        static string MetaOf(string id, string cwd, string more = "")
+        {
+            return "{\"type\":\"session_meta\",\"payload\":{\"id\":\"" + id + "\",\"cwd\":\"" + cwd + "\"" + more + "}}";
+        }
+
+        // Every chat of the last hour: its id and folder from the first line, which stays known once it's far above the
+        // tail that is read, and no subagents.
+        static void EachChat()
+        {
+            string home = TestRunner.NewTempDir();
+            string filler = Message("assistant", new string('x', CodexActivity.TailBytes));
+            Log(home, Noon, "a", 1, MetaOf("id-a", "C:/work/web"), filler, TurnContext("gpt-5-codex"), Event("task_started"));
+            Log(home, Noon, "b", 5, MetaOf("id-b", "C:/work/api"), Event("task_started"), Event("task_complete"));
+            Log(home, Noon, "c", 2, MetaOf("id-c", "C:/work/web", ",\"source\":{\"subagent\":\"review\"}"), Event("task_started"));
+            Log(home, Noon, "d", 40, MetaOf("id-d", "C:/work/old"), Event("task_started"));
+            var reader = new CodexActivity(home);
+            reader.Check(Now);
+            TestRunner.Eq("id-a web working, id-b api done, id-d old idle", string.Join(", ", reader.Chats.Select(c => c.Id + " " + c.Project + " " + c.State)),
+                "newest first, by folder, a silent turn idle, the subagent left out");
+
+            string half = TestRunner.NewTempDir();
+            string path = Log(half, Noon, "h", 1, Event("task_started"));
+            File.WriteAllText(path, MetaOf("id-h", "C:/work/half").Substring(0, 30));
+            TestRunner.Check(Files.ReadFirstLine(path, 1000) == null, "an unfinished first line isn't read");
+            File.WriteAllText(path, "one\ntwo");
+            TestRunner.Eq("one", Files.ReadFirstLine(path, 1000), "a finished one is");
+            File.WriteAllText(path, new string('x', 100000) + "\n");
+            TestRunner.Check(Files.ReadFirstLine(path, 1000) == null, "one over the limit isn't");
+        }
+
+        // Codex's chats in the panel's Sessions, ordered with Claude's, and the link that opens each.
+        static void CodexAmongSessions()
+        {
+            var chats = new List<CodexChat>
+            {
+                new CodexChat { Id = "w", Project = "web", Model = "gpt-5-codex", Working = true, AtMs = Now - 1000 },
+                new CodexChat { Id = "q", Project = "api", Working = true, AtMs = Now - 2000 },
+                new CodexChat { Id = "f", Project = "docs", AtMs = Now - 60000 },
+                new CodexChat { Id = "o", Project = "old", AtMs = Now - 11 * 60000 },
+            };
+            List<SessionRow> rows = SessionRow.ListForCodex(chats, Now, id => id == "q");
+            TestRunner.Eq("api waiting, web working, docs done", string.Join(", ", rows.Select(r => r.Project + " " + r.State)), "waiting first; one finished over 10 minutes ago is gone");
+            var claude = new List<SessionStatus>
+            {
+                new SessionStatus { SessionId = "c1", Project = "site", State = States.Working, At = Now - 500 },
+                new SessionStatus { SessionId = "c2", Project = "app", State = States.Stopped, Reason = HookEvents.RateLimited, At = Now },
+                new SessionStatus { SessionId = "c3", Project = "lib", State = States.Done, At = Now - 90000 },
+            };
+            SessionsTile tile = SessionsTile.From(claude, true, Now);
+            tile.AddCodex(rows);
+            TestRunner.Eq("api, site, web, app, docs +1", string.Join(", ", tile.Rows.Select(r => r.Project)) + " +" + tile.More, "one list for both, five at most");
+            TestRunner.Eq("Codex \u00B7 GPT-5 Codex", tile.Rows[2].Line, "a Codex row says so");
+            SessionsTile none = SessionsTile.From(new List<SessionStatus>(), true, Now);
+            none.AddCodex(SessionRow.ListForCodex(chats, Now, id => false));
+            TestRunner.Eq("", none.Hint, "no Claude sessions, but Codex's: no empty hint");
+
+            const string guid = "0199f0a2-1111-7222-8333-444455556666";
+            TestRunner.Eq("codex://threads/" + guid, SessionLink.Url("codex", guid), "a Codex chat's link");
+            TestRunner.Eq("claude://resume?session=" + guid, SessionLink.Url("claude", guid), "a Claude session's link");
+            TestRunner.Check(SessionLink.Url("codex", "new?prompt=x") == null && SessionLink.Url("claude", "") == null, "only a UUID reaches a link");
+
+            TestRunner.Eq("Claude's 5-hour limit has reset. app was cut off and can carry on.",
+                LimitAlerts.WithCutOff("Claude's 5-hour limit has reset.", LimitAlerts.CutOff(claude)), "the reset names the session its limit stopped");
+            TestRunner.Eq("x", LimitAlerts.WithCutOff("x", new List<SessionStatus>()), "none stopped: the message as it was");
         }
 
         static void LatestChatBeforeItsFirstCount()

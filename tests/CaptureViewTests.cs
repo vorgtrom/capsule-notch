@@ -16,6 +16,7 @@ namespace Capsule
         public static void Run()
         {
             Chooser();
+            Pins();
             Selection();
             Crop();
             PreviewActions();
@@ -60,9 +61,36 @@ namespace Capsule
             return new CaptureFrame(80, 100, pixels);
         }
 
+        static string Text(RECT r) { return r.Left + "," + r.Top + " " + r.Width + "x" + r.Height; }
+
+        // A pin starts over its area, wholly on the screen, and scrolling keeps its shape and centre within limits.
+        static void Pins()
+        {
+            var work = new RECT { Left = 0, Top = 0, Right = 1000, Bottom = 800 };
+            var area = new RECT { Left = 100, Top = 200, Right = 300, Bottom = 300 };
+            TestRunner.Eq("100,200 200x100", Text(PinnedImageWindow.FirstPlace(200, 100, area, work)), "a pin covers the area it came from");
+            TestRunner.Eq("0,0 80x640", Text(PinnedImageWindow.FirstPlace(200, 1600, new RECT { Left = -50, Top = -400, Right = 0, Bottom = 100 }, work)), "a tall one fits the screen and stays on it");
+            RECT bigger = PinnedImageWindow.Scaled(area, 200, 100, 1.1);
+            TestRunner.Eq("90,195 220x110", Text(bigger), "scrolling up grows it about its centre");
+            RECT r = area;
+            for (int i = 0; i < 60; i++) r = PinnedImageWindow.Scaled(r, 200, 100, 1 / 1.1);
+            TestRunner.Eq("120x60", r.Width + "x" + r.Height, "it stops shrinking at the smallest side");
+            for (int i = 0; i < 90; i++) r = PinnedImageWindow.Scaled(r, 200, 100, 1.1);
+            TestRunner.Eq("800x400", r.Width + "x" + r.Height, "and growing at four times the picture");
+            var tiny = new RECT { Left = 0, Top = 0, Right = 20, Bottom = 20 };
+            TestRunner.Eq("20x20", PinnedImageWindow.Scaled(tiny, 20, 20, 0.5).Width + "x" + PinnedImageWindow.Scaled(tiny, 20, 20, 0.5).Height, "a tiny capture doesn't jump when shrunk");
+            var frame = Image();
+            var pin = new PinnedImageWindow(frame, area);
+            frame.Dispose();
+            bool closed = false;
+            pin.Closed += delegate { closed = true; };
+            TestRunner.Check(pin.Topmost && !pin.ShowInTaskbar && !pin.HandleKey(Key.A, ModifierKeys.None), "a pin stays on top, off the taskbar");
+            TestRunner.Check(pin.HandleKey(Key.Escape, ModifierKeys.None) && closed, "Esc closes it");
+        }
+
         static void Chooser()
         {
-            foreach (Key key in new[] { Key.S, Key.W, Key.T, Key.Q, Key.Escape })
+            foreach (Key key in new[] { Key.S, Key.W, Key.T, Key.Q, Key.P, Key.Escape })
             {
                 var chooser = new CaptureChooser();
                 TestRunner.Check(chooser.Topmost, "the chooser opens above the app in front (the shortcut opens it from the background)");
@@ -77,9 +105,11 @@ namespace Capsule
                 if (key == Key.T) TestRunner.Check(mode == CaptureMode.Screenshot && chooser.TextOnly, "T chooses Copy text: an area, read for its text");
                 else TestRunner.Check(!chooser.TextOnly, "only Copy text reads text");
                 TestRunner.Check(chooser.QrOnly == (key == Key.Q), "Q, and only Q, chooses Scan QR");
+                TestRunner.Check(chooser.PinOnly == (key == Key.P), "P, and only P, chooses Pin");
+                if (key == Key.P) TestRunner.Eq(CaptureMode.Screenshot, mode, "Pin captures an area");
                 chooser.Close();
             }
-            foreach (string glyph in new[] { CaptureChooser.ScreenshotGlyph, CaptureChooser.ScrollGlyph, CaptureChooser.TextGlyph, CaptureChooser.QrGlyph, CaptureChooser.CloseGlyph })
+            foreach (string glyph in new[] { CaptureChooser.ScreenshotGlyph, CaptureChooser.ScrollGlyph, CaptureChooser.TextGlyph, CaptureChooser.QrGlyph, CaptureChooser.PinGlyph, CaptureChooser.CloseGlyph })
                 TestRunner.Check(glyph.Length == 1 && glyph[0] >= (char)0xE700 && glyph[0] <= (char)0xF8FF, "each chooser icon is one icon-font character, not lost in an edit");
         }
 

@@ -131,15 +131,16 @@ namespace Capsule
         public event Action<CaptureMode> Chosen;
         public bool TextOnly { get; private set; }   // Copy text: an area whose text goes to the clipboard
         public bool QrOnly { get; private set; }     // Scan QR: the screen read for QR codes
+        public bool PinOnly { get; private set; }    // Pin: an area kept above other windows
         public event Action Cancelled;
 
         // Icon-font glyphs (in both Segoe Fluent Icons and Segoe MDL2 Assets), kept as escapes: invisible otherwise.
-        internal const string ScreenshotGlyph = "\uF407", ScrollGlyph = "\uEC8F", TextGlyph = "\uE8D2", QrGlyph = "\uED14", CloseGlyph = "\uE711";
+        internal const string ScreenshotGlyph = "\uF407", ScrollGlyph = "\uEC8F", TextGlyph = "\uE8D2", QrGlyph = "\uED14", PinGlyph = "\uE718", CloseGlyph = "\uE711";
 
-        // A glass card like the panel's: three modes side by side, each with its icon and key, and Cancel in the corner.
+        // A glass card like the panel's: the modes side by side, each with its icon and key, and Cancel in the corner.
         public CaptureChooser()
         {
-            CaptureControls.Window(this, "Capture", 590, 220);
+            CaptureControls.Window(this, "Capture", 720, 220);
             CaptureControls.Forward(this, true);
             ResizeMode = ResizeMode.NoResize;
             WindowStyle = WindowStyle.None;
@@ -157,11 +158,12 @@ namespace Capsule
             title.Margin = new Thickness(0);
             header.Children.Add(title);
             header.MouseLeftButtonDown += delegate { try { DragMove(); } catch (InvalidOperationException) { } };
-            var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4 };
+            var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 5 };
             modes.Children.Add(CaptureControls.ModeButton(ScreenshotGlyph, "Screenshot", "S", delegate { Choose(CaptureMode.Screenshot); }));
             modes.Children.Add(CaptureControls.ModeButton(ScrollGlyph, "Whole page", "W", delegate { Choose(CaptureMode.Scrolling); }));
             modes.Children.Add(CaptureControls.ModeButton(TextGlyph, "Copy text", "T", ChooseText));
             modes.Children.Add(CaptureControls.ModeButton(QrGlyph, "Scan QR", "Q", ChooseQr));
+            modes.Children.Add(CaptureControls.ModeButton(PinGlyph, "Pin", "P", ChoosePin));
             var panel = new StackPanel();
             panel.Children.Add(header);
             panel.Children.Add(modes);
@@ -194,6 +196,12 @@ namespace Capsule
             Choose(CaptureMode.Screenshot);
         }
 
+        void ChoosePin()
+        {
+            PinOnly = true;
+            Choose(CaptureMode.Screenshot);
+        }
+
         void ChooseText()
         {
             TextOnly = true;
@@ -214,6 +222,7 @@ namespace Capsule
             else if (key == Key.W || key == Key.D2) Choose(CaptureMode.Scrolling);
             else if (key == Key.T || key == Key.D3) ChooseText();
             else if (key == Key.Q || key == Key.D4) ChooseQr();
+            else if (key == Key.P || key == Key.D5) ChoosePin();
             else if (key == Key.Escape) Cancel();
             else return false;
             return true;

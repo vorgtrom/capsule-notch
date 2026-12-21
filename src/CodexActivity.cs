@@ -9,14 +9,19 @@ namespace Capsule
     // each session to %CODEX_HOME%\sessions\YYYY\MM\DD\rollout-*.jsonl, a JSON object a line; a turn's start and end are
     // lines whose payload.type is task_started (or turn_started), task_complete (or turn_complete) or turn_aborted.
     // These files hold your prompts and Codex's replies: only those five names, the model (turn_context) and the token
-    // counts (token_count) are looked for, and nothing else from them is kept, shown or logged. Not thread-safe: one
-    // Check at a time; Latest may be read from any thread.
-    // The Codex chat written to most recently: its model, how full its context window is, and whether a turn runs.
+    // counts (token_count) are looked for, and from a log's first line (session_meta) the chat's id, its folder's name
+    // and whether it's a subagent's. Nothing else from them is kept, shown or logged. Not thread-safe: one Check at a
+    // time; Chats and Latest may be read from any thread.
+    // One Codex chat: its folder, its model, how full its context window is, and whether a turn runs.
     public sealed class CodexChat
     {
         public string Model = "";
         public long Context, Window, AtMs;
         public bool Working;
+        public string Id = "", Project = "";   // "" when its first line can't be read
+        public bool Silent;   // its turn started and then went quiet: Codex crashed or was closed
+
+        public string State { get { return Working ? States.Working : Silent ? States.Idle : States.Done; } }
 
         public int Percent { get { return SessionContext.Percent(Context, Window); } }
     }
@@ -27,6 +32,7 @@ namespace Capsule
         public const long SilentMs = 30 * 60 * 1000;   // a turn whose log has been silent this long has stopped (Codex crashed)
         public const int TailBytes = 64 * 1024;        // how much of a changed file is read, from its end
         public const long ScanEveryMs = 15 * 1000;     // how often every day folder is searched, not just today's and yesterday's
+        public const int HeadBytes = 1024 * 1024;      // the longest first line read: it can carry Codex's instructions
         public const int ScanDays = 90;                // how far back that search goes, by the folder's date, so its cost stops growing
 
         static readonly string[] Starts = { "task_started", "turn_started" };
@@ -38,12 +44,18 @@ namespace Capsule
             public long Length;
             public DateTime WrittenUtc;
             public bool Started;   // its latest turn event is a start
+            public bool MetaRead, Subagent;
+            public string Id = "", Project = "";
             public string Model = "";
             public long Context, Window;   // the latest turn's tokens in the context window, and the window's size
         }
 
-        // The chat written to most recently, for the Codex card: its model and how full its context window is.
-        public CodexChat Latest { get; private set; }
+        // The chats written to in the last hour, newest first, without the subagents they start. A new list each check.
+        public List<CodexChat> Chats { get { return chats; } }
+        volatile List<CodexChat> chats = new List<CodexChat>();
+
+        // The chat written to most recently, or null.
+        public CodexChat Latest { get { return chats.FirstOrDefault(); } }
 
         readonly string home;
         readonly Dictionary<string, Seen> files = new Dictionary<string, Seen>(StringComparer.OrdinalIgnoreCase);
@@ -111,6 +123,7 @@ namespace Capsule
                     if (tail != null)
                     {
                         if (seen == null) seen = new Seen();
+                        if (!seen.MetaRead) ReadMeta(path, seen);
                         string latest = LatestTurnEvent(tail);
                         if (latest != null) seen.Started = Starts.Contains(latest);   // none in the tail: what was known stands
                         string model;
@@ -130,15 +143,30 @@ namespace Capsule
                 if (seen != null && seen.Started && age <= SilentMs) working = true;
             }
             foreach (string gone in files.Keys.Where(p => !listed.Contains(p)).ToList()) files.Remove(gone);
-            CodexChat chat = null;
+            var found = new List<CodexChat>();
             foreach (Seen s in files.Values)
             {
+                if (s.Subagent) continue;
                 long at = Clock.ToMs(s.WrittenUtc);
-                if (chat != null && at <= chat.AtMs) continue;
-                chat = new CodexChat { Model = s.Model, Context = s.Context, Window = s.Window, AtMs = at, Working = s.Started && now - at <= SilentMs };
+                bool silent = now - at > SilentMs;
+                found.Add(new CodexChat { Id = s.Id, Project = s.Project, Model = s.Model, Context = s.Context, Window = s.Window, AtMs = at,
+                    Working = s.Started && !silent, Silent = s.Started && silent });
             }
-            Latest = chat;
+            chats = found.OrderByDescending(c => c.AtMs).ToList();
             return working;
+        }
+
+        // Who a log belongs to, from its own first line, once: a line still being written is tried again at the next change.
+        static void ReadMeta(string path, Seen seen)
+        {
+            object o = Json.TryParse(Files.ReadFirstLine(path, HeadBytes));
+            if (o == null) return;
+            seen.MetaRead = true;
+            if (Json.Str(Json.Get(o, "type")) != "session_meta") return;
+            object p = Json.Get(o, "payload");
+            seen.Id = Json.Str(Json.Get(p, "id")) ?? "";
+            seen.Project = HookEvents.ProjectName(Json.Str(Json.Get(p, "cwd")));
+            seen.Subagent = Json.Str(Json.Get(p, "thread_source")) == "subagent" || Json.Get(p, "source", "subagent") != null;
         }
 
         // The rollout files in today's and yesterday's day folders.

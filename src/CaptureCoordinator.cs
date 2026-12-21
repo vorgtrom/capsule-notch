@@ -22,6 +22,8 @@ namespace Capsule
         string registeredText;
         bool disposed, suppressed;
         internal bool TextOnly;
+        internal bool PinOnly;   // this capture is Pin: it stays on the screen, with no preview
+        internal Action<CaptureFrame, RECT?> Pin;   // the picture and the area it came from (null: the whole page, or a crop)
         internal bool QrOnly;   // this capture is Scan QR: the screen under the pointer, read for QR codes
         internal Func<CaptureFrame, List<QrReader.Code>> ReadQr = QrReader.Read;
         internal Action<IList<QrContent>> ShowQr;   // the result card; the Controller opens links and copies   // this capture is Copy text: its text goes to the clipboard, with no preview
@@ -60,7 +62,7 @@ namespace Capsule
             else { this.register = register; releaseShortcut = release; }
             SelectRequest = SelectAsync;
             Capture = CaptureAsync;
-            CreatePreview = r => new CapturePreviewWindow(r, keep: KeepOnShelf);
+            CreatePreview = r => new CapturePreviewWindow(r, keep: KeepOnShelf, pin: Pin == null ? (Action<CaptureFrame>)null : frame => Pin(frame, null));
             ShowWindow = w => w.Show();
             ShowError = text => MessageBox.Show(text, "Capture", MessageBoxButton.OK, MessageBoxImage.Information);
             WatchEscape = pressed =>
@@ -100,6 +102,7 @@ namespace Capsule
             {
                 TextOnly = false;
                 QrOnly = false;
+                PinOnly = false;
                 suppressed = true;
                 visibility(true);
                 CaptureRequest request = await SelectRequest(source.Token);
@@ -109,6 +112,7 @@ namespace Capsule
                 source.Token.ThrowIfCancellationRequested();
                 RestoreVisibility();
                 if (TextOnly) { await CopyText(result.Image); return; }
+                if (PinOnly) { if (Pin != null) Pin(result.Image, request.Area); return; }
                 if (QrOnly)
                 {
                     List<QrReader.Code> codes = ReadQr(result.Image);
@@ -172,6 +176,7 @@ namespace Capsule
                 CaptureMode mode = await choice.Task;
                 TextOnly = chooser != null && chooser.TextOnly;
                 QrOnly = chooser != null && chooser.QrOnly;
+                PinOnly = chooser != null && chooser.PinOnly;
                 chooser = null;
                 cancel.ThrowIfCancellationRequested();
                 if (QrOnly)
