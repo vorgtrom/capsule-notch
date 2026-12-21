@@ -25,14 +25,16 @@ namespace Capsule
         public ImageSource Thumb;    // and its thumbnail, frozen
         public string Key = "";      // the same copy again has the same key
         public long AtMs;
+        public bool Pinned;          // on top, and kept by Clear and by the limits
     }
 
     // The last copies, newest first: MaxItems in all, MaxImages of them images. Copying something again moves it to the
-    // top. Not thread-safe: the UI thread only.
+    // top. Pinned ones never make way for newer copies, so only some of the room can be pinned. Not thread-safe: the UI thread only.
     public sealed class ClipboardHistory
     {
         public const int MaxItems = 25, MaxImages = 5, MaxTextChars = 100000, PreviewChars = 120;
         public const int MaxImagePixels = 16000000, MaxImageBytes = 8 * 1024 * 1024, MaxTotalImageBytes = 32 * 1024 * 1024;
+        public const int MaxPinned = 10, MaxPinnedImages = 3;
         const double ThumbWidth = 96, ThumbHeight = 36;
 
         static readonly Regex Hex = new Regex(@"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
@@ -67,7 +69,12 @@ namespace Capsule
         {
             if (item == null || (item.Kind == ClipKind.Image && (item.Png == null || item.Png.Length == 0 || item.Png.Length > MaxImageBytes))) return false;
             if (items.Count > 0 && items[0].Key == item.Key) return false;   // copied again: already on top
-            items.RemoveAll(i => i.Key == item.Key);
+            ClipItem before = items.Find(i => i.Key == item.Key);
+            if (before != null)
+            {
+                item.Pinned = before.Pinned;
+                items.Remove(before);
+            }
             items.Insert(0, item);
             int images = 0;
             long imageBytes = 0;
@@ -79,16 +86,43 @@ namespace Capsule
             }
             for (int i = items.Count - 1; i >= 0 && (images > MaxImages || imageBytes > MaxTotalImageBytes); i--)
             {
-                if (items[i].Kind != ClipKind.Image) continue;
+                if (items[i].Kind != ClipKind.Image || items[i].Pinned) continue;
                 imageBytes -= items[i].Png.Length;
                 images--;
                 items.RemoveAt(i);
             }
-            if (items.Count > MaxItems) items.RemoveRange(MaxItems, items.Count - MaxItems);
+            for (int i = items.Count - 1; i >= 0 && items.Count > MaxItems; i--) if (!items[i].Pinned) items.RemoveAt(i);
             return true;
         }
 
         public void Clear() { items.Clear(); }
+
+        public void ClearUnpinned() { items.RemoveAll(i => !i.Pinned); }
+
+        // Pins a copy, or unpins it. False when no more can be pinned.
+        public bool TogglePin(ClipItem item)
+        {
+            ClipItem kept = items.Find(i => i.Key == item.Key);
+            if (kept == null) return true;   // gone meanwhile
+            if (!kept.Pinned && (items.FindAll(i => i.Pinned).Count >= MaxPinned ||
+                (kept.Kind == ClipKind.Image && items.FindAll(i => i.Pinned && i.Kind == ClipKind.Image).Count >= MaxPinnedImages))) return false;
+            kept.Pinned = !kept.Pinned;
+            return true;
+        }
+
+        // As the tile lists them: pinned first, each part newest first.
+        public List<ClipItem> Listed()
+        {
+            List<ClipItem> list = items.FindAll(i => i.Pinned);
+            list.AddRange(items.FindAll(i => !i.Pinned));
+            return list;
+        }
+
+        // Whether a copy has what is searched for anywhere in it, not just in its preview.
+        internal static bool Contains(ClipItem item, string search)
+        {
+            return search == "" || (item.Text ?? item.Preview).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
 
         public List<ClipItem> Filtered(ClipKind? kind)
         {
