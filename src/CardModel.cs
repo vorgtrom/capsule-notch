@@ -32,6 +32,7 @@ namespace Capsule
         public string Provider = "claude";   // or "codex"
         internal PendingReview Review;
         internal bool Queued;
+        public bool Cancelled;           // stopped by you, not by an error: grey, not red
         public long At;                  // its latest event (ms)
         public string State = States.Idle;
         public string Right = "";        // "Review ›", "2m", "stopped", "4 min ago"
@@ -150,6 +151,7 @@ namespace Capsule
             line.Color = c.Working ? Palette.Text : Palette.Secondary;
             line.Usage = UsageModel.ModelName(c.Model != "" ? c.Model : "codex");
             line.State = c.State;
+            line.Cancelled = c.Aborted;
             line.Right = line.Status;
             line.Line = line.Usage;
             int percent = c.Percent;
