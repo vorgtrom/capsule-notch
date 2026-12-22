@@ -5,18 +5,20 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
-- **Review the right request.** In Sessions, each agent's oldest request shows **Review**. The others show **Queued**
-  until their turn. Clicking an outdated row can no longer open a different request.
-- **Cancelled Codex turns** show as cancelled and no longer trigger a completion sound or notification.
-- **Clipboard** releases old rows when you clear copies or turn history off. Clear keeps your pins.
+- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
+  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
+  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
+
+## v1.15.0
 
 - **A welcome on first run.** It shows how to use the capsule, and connects Claude Code and Codex, opens Settings or turns
   on starting with Windows, each with one click. **How Capsule works** in the menu brings it back.
 - **Pin and search your copies.** With Clipboard history on, pin a copy to keep it on top: **Clear** and newer copies
   leave it alone. A search box looks through everything you've copied. Pins last until Capsule quits.
-- **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
-  Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
-  While Google reviews the app, its sign-in page warns that the app isn't verified yet.
+- **Review the right request.** In Sessions, each agent's oldest request shows **Review**. The others show **Queued**
+  until their turn. Clicking an outdated row can no longer open a different request.
+- **Cancelled Codex turns** show as cancelled and no longer trigger a completion sound or notification.
+- **Clipboard** releases old rows when you clear copies or turn history off. Clear keeps your pins.
 
 ## v1.14.0
 
