@@ -1,6 +1,7 @@
 # Capsule
 
 [![Build and test](https://github.com/vorgtrom/capsule-notch/actions/workflows/build.yml/badge.svg)](https://github.com/vorgtrom/capsule-notch/actions/workflows/build.yml)
+[![Release asset downloads, including ZIPs and checksums](https://img.shields.io/github/downloads/vorgtrom/capsule-notch/total?label=release%20asset%20downloads)](https://github.com/vorgtrom/capsule-notch/releases "Includes ZIP and checksum downloads across all releases. Repeat downloads count.")
 
 A little glass capsule on the edge of your Windows screen that keeps an eye on **Claude Code** and **Codex** for you.
 
