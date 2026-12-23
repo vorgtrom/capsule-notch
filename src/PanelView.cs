@@ -1793,7 +1793,7 @@ namespace Capsule
             else
             {
                 var usageLine = new WrapPanel { Margin = new Thickness(0, 2, 0, 0), Opacity = t.Dimmed ? 0.45 : 1 };
-                usageLine.Children.Add(CardView.MakeText(t.Percent, 22, Palette.Text, FontWeights.SemiBold));
+                usageLine.Children.Add(CardView.BigNumber(t.Percent, 26));
                 box.Children.Add(usageLine);
                 // The window's name, then "high" or "near limit" as an amber chip under it: not squeezed beside the big
                 // number, where it wrapped onto a line of its own, indented.

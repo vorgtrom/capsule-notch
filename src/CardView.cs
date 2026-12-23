@@ -314,7 +314,7 @@ namespace Capsule
                 DockPanel.SetDock(note, Dock.Right);
                 top.Children.Add(note);
             }
-            top.Children.Add(MakeText(row.UsedText, 26, Palette.Text, FontWeights.SemiBold));
+            top.Children.Add(BigNumber(row.UsedText, 30));
             box.Children.Add(top);
             string reset = Lower(row.ResetText);
             box.Children.Add(MakeText(reset == "" ? row.Label : row.Label + " · " + reset, 12, Palette.Secondary, FontWeights.Normal));
@@ -426,6 +426,16 @@ namespace Capsule
             if (s.Tip != "") box.ToolTip = s.Tip;
             System.Windows.Automation.AutomationProperties.SetName(box, s.Project + ", " + note);
             return box;
+        }
+
+        // "73% used": the number large, what it counts small and quiet beside it on the same line.
+        public static TextBlock BigNumber(string text, double size)
+        {
+            TextBlock t = MakeText("", size, Palette.Text, FontWeights.SemiBold);
+            int space = text.IndexOf(' ');
+            t.Inlines.Add(new System.Windows.Documents.Run(space < 0 ? text : text.Substring(0, space)));
+            if (space > 0) t.Inlines.Add(new System.Windows.Documents.Run(text.Substring(space)) { FontSize = Math.Round(size / 2), FontWeight = FontWeights.Normal, Foreground = NotchView.Brush(Palette.Secondary) });
+            return t;
         }
 
         public static TextBlock MakeText(string text, double size, string color, FontWeight weight)
