@@ -156,6 +156,12 @@ namespace Capsule
             view.SetSlim(slim);
         }
 
+        // The hover card's neck meets the capsule at this height on the screen (HoverCard.Joined).
+        public void Join(double screenY)
+        {
+            if (IsVisible) view.SetJoin(double.IsNaN(screenY) ? screenY : view.PointFromScreen(new Point(0, screenY)).Y);
+        }
+
         // The capsule is stretching: its blur keeps to its shape.
         void CutGlass()
         {

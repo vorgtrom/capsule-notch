@@ -22,6 +22,27 @@ namespace Capsule
             TestRunner.Check(view.Shape.Bounds.Height <= NotchView.SlimWidth + 0.5 && Math.Abs(view.Shape.Bounds.Top) < 0.5, "slim, it's a line under the top edge");
         }
 
+        // The hover card's neck meets the capsule: no rim across it, for either edge, and whole again without a card.
+        static void RimOpensForTheCard()
+        {
+            var pen = new Pen(Brushes.Black, 1);
+            foreach (bool left in new[] { false, true })
+            {
+                var view = new NotchView { Animate = false };
+                view.Update(new List<CellModel> { new CellModel { Provider = "claude" }, new CellModel { Provider = "codex" } }, left);
+                foreach (int ring in new[] { 0, 1 })
+                {
+                    double y = view.CellCenter(ring).Y;
+                    var inner = new Point(left ? NotchView.PillWidth : 0, y);
+                    TestRunner.Check(view.Rim.StrokeContains(pen, inner), "the rim runs past ring " + ring);
+                    view.SetJoin(y);
+                    TestRunner.Check(!view.Rim.StrokeContains(pen, inner), "and opens where its card meets it");
+                    TestRunner.Check(view.Rim.StrokeContains(pen, new Point(inner.X, view.CellCenter(1 - ring).Y)), "only there");
+                    view.SetJoin(double.NaN);
+                }
+            }
+        }
+
         static void SlimCapsule()
         {
             foreach (bool left in new[] { false, true })
@@ -63,6 +84,7 @@ namespace Capsule
         {
             LogosParse();
             SlimCapsule();
+            RimOpensForTheCard();
             TopEdge();
             SizesFollowTheCellCount();
             FindsTheCellUnderAPoint();

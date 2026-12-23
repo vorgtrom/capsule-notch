@@ -213,6 +213,7 @@ namespace Capsule
             notch.HoverChanged += OnHover;
             notch.RightClicked += ShowMenu;
             notch.Moved += OnMoved;
+            card.Joined += notch.Join;
             panel = new PanelWindow();
             panel.View.PanelHomeChanged += value => Guard("panel opening", delegate
             {

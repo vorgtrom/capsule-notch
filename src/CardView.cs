@@ -7,12 +7,12 @@ using WPath = System.Windows.Shapes.Path;
 
 namespace Capsule
 {
-    // The hover card: a glass panel listing each limit window (and, for Claude, its sessions), with a small pointer
+    // The hover card: a glass panel listing each limit window (and, for Claude, its sessions), with a small neck
     // on the side that faces the notch, and room around it for its shadow. While Claude waits on a request Capsule holds,
     // Claude's card shows the request instead (PromptView). The calendar's card lists the rest of today and tomorrow.
     public sealed class CardView : Grid
     {
-        public const double CardWidth = 280, PointerWidth = 8, PointerHeight = 16, Radius = 14, Inset = 14;
+        public const double CardWidth = 280, PointerWidth = 8, PointerHeight = 24, Radius = 14, Inset = 14;
         public const double ShadowMargin = 16;       // room around the card for its shadow
         public const double ProjectMaxWidth = 120;   // a session row's project name gets at most this; its status takes the rest
 
@@ -35,7 +35,7 @@ namespace Capsule
             Children.Add(panel);
         }
 
-        // The card and its pointer, from the card's top-left (inside the shadow margin): the shape of its glass.
+        // The card and its neck, from the card's top-left (inside the shadow margin): the shape of its glass.
         public Geometry Outline { get { return glass.Outline; } }
 
         public PromptView Prompt { get { return prompt; } }
@@ -43,7 +43,7 @@ namespace Capsule
         public bool ShowingPrompt { get { return panel.Child == prompt; } }
         public event Action<string> FocusCommand;   // "start", "pause", "resume", "skip" or "stop", from the Focus card
 
-        // pointRight: the notch is to the card's right (a right-edge notch), so the pointer goes on the right.
+        // pointRight: the notch is to the card's right (a right-edge notch), so the neck goes on the right.
         public void Show(CardModel model, bool pointRight)
         {
             prompt.Clear();   // a request that was shown leaves no text behind
@@ -126,12 +126,15 @@ namespace Capsule
             SetPointer(Radius + PointerHeight / 2);
         }
 
-        // Moves the pointer so its tip sits y DIPs below the card's top, and redraws the glass around it.
+        public double PointerY { get; private set; }   // the neck's middle, in DIPs below the card's top
+
+        // Moves the neck so its middle sits y DIPs below the card's top, and redraws the glass around it.
         public void SetPointer(double y)
         {
             UpdateLayout();   // a change deep in the card reaches its size only once laid out
             Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double height = Math.Max(DesiredSize.Height - 2 * ShadowMargin, 2 * Radius);
+            PointerY = NoPointer ? 0 : y;
             if (NoPointer)
             {
                 var plain = new RectangleGeometry(new Rect(0, 0, CardWidth, height), Radius, Radius);
@@ -139,24 +142,36 @@ namespace Capsule
                 glass.Apply(plain, null, ShadowMargin);
                 return;
             }
-            glass.Apply(MakeOutline(height, pointRight, y), null, ShadowMargin);
+            glass.Apply(MakeOutline(height, pointRight, y), MakeOutline(height, pointRight, y, false), ShadowMargin, pointRight ? Dock.Right : Dock.Left);
         }
 
-        public static Geometry MakeOutline(double height, bool pointRight, double pointerY)
+        // The card and its neck, y DIPs down: a waist with the curves the capsule has at the screen edge, PointerHeight tall
+        // where it meets the capsule. closed: the whole shape, or the rim's line, open where the neck meets the capsule.
+        public static Geometry MakeOutline(double height, bool pointRight, double y, bool closed = true)
         {
-            var body = new RectangleGeometry(new Rect(pointRight ? 0 : PointerWidth, 0, CardWidth, height), Radius, Radius);
-            double tip = pointRight ? CardWidth + PointerWidth : 0;
-            double baseX = pointRight ? CardWidth - 1 : PointerWidth + 1;   // overlapping the body, so they join cleanly
-            var pointer = new StreamGeometry();
-            using (StreamGeometryContext ctx = pointer.Open())
+            double left = PointerWidth, right = PointerWidth + CardWidth, half = PointerHeight / 2, bend = PointerWidth / 2;
+            Size corner = new Size(Radius, Radius), curve = new Size(bend, bend);
+            var g = new StreamGeometry();
+            using (StreamGeometryContext ctx = g.Open())   // the capsule on the card's left; mirrored for the right
             {
-                ctx.BeginFigure(new Point(baseX, pointerY - PointerHeight / 2), true, true);
-                ctx.LineTo(new Point(tip, pointerY), true, false);
-                ctx.LineTo(new Point(baseX, pointerY + PointerHeight / 2), true, false);
+                ctx.BeginFigure(new Point(0, y - half), closed, closed);
+                ctx.ArcTo(new Point(bend, y - half + bend), curve, 0, false, SweepDirection.Counterclockwise, true, false);
+                ctx.ArcTo(new Point(left, y - half), curve, 0, false, SweepDirection.Counterclockwise, true, false);
+                ctx.LineTo(new Point(left, Radius), true, false);
+                ctx.ArcTo(new Point(left + Radius, 0), corner, 0, false, SweepDirection.Clockwise, true, false);
+                ctx.LineTo(new Point(right - Radius, 0), true, false);
+                ctx.ArcTo(new Point(right, Radius), corner, 0, false, SweepDirection.Clockwise, true, false);
+                ctx.LineTo(new Point(right, height - Radius), true, false);
+                ctx.ArcTo(new Point(right - Radius, height), corner, 0, false, SweepDirection.Clockwise, true, false);
+                ctx.LineTo(new Point(left + Radius, height), true, false);
+                ctx.ArcTo(new Point(left, height - Radius), corner, 0, false, SweepDirection.Clockwise, true, false);
+                ctx.LineTo(new Point(left, y + half), true, false);
+                ctx.ArcTo(new Point(bend, y + half - bend), curve, 0, false, SweepDirection.Counterclockwise, true, false);
+                ctx.ArcTo(new Point(0, y + half), curve, 0, false, SweepDirection.Counterclockwise, true, false);
             }
-            var outline = new CombinedGeometry(GeometryCombineMode.Union, body, pointer);
-            outline.Freeze();
-            return outline;
+            if (pointRight) g.Transform = new ScaleTransform(-1, 1, right / 2, 0);
+            g.Freeze();
+            return g;
         }
 
         void Build(CardModel m)

@@ -32,8 +32,8 @@ namespace Capsule
 
         // outline: the window's shape, in this canvas's coordinates. edge: the line the rim follows (null = the
         // whole outline; the capsule leaves out the side on the screen edge). shadowRoom: how far the shadow may
-        // spread outside the outline, 0 for none.
-        public void Apply(Geometry outline, Geometry edge, double shadowRoom)
+        // spread outside the outline, 0 for none. joined: the side that touches another window, where no shadow falls on it.
+        public void Apply(Geometry outline, Geometry edge, double shadowRoom, Dock? joined = null)
         {
             // This canvas takes no room, so a new outline never changes its size and layout wouldn't measure it again:
             // its shapes would be arranged at their old, empty size and clipped away. Have it measured afresh.
@@ -57,6 +57,8 @@ namespace Capsule
             shadow.Fill = theme.Brush(theme.Shadow);
             Rect room = outline.Bounds;
             room.Inflate(shadowRoom, shadowRoom);
+            if (joined == Dock.Left) room.X += shadowRoom;
+            if (joined != null) room.Width -= shadowRoom;
             var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(room), outline);
             outside.Freeze();
             shadowHost.Clip = outside;

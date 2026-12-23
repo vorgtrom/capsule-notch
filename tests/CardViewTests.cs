@@ -163,6 +163,15 @@ namespace Capsule
             view.SetPointer(60);
             TestRunner.Check(view.Outline.FillContains(new Point(2, 60)) && !view.Outline.FillContains(new Point(2, 20)), "a left-edge card points left");
 
+            // The rim is open where the neck meets the capsule, and only there.
+            foreach (bool right in new[] { true, false })
+            {
+                Geometry rim = CardView.MakeOutline(200, right, 60, false);
+                double end = right ? CardView.CardWidth + CardView.PointerWidth : 0, far = right ? 0 : CardView.CardWidth + CardView.PointerWidth;
+                var pen = new Pen(Brushes.Black, 1);
+                TestRunner.Check(!rim.StrokeContains(pen, new Point(end, 60)) && rim.StrokeContains(pen, new Point(far, 60)), "no rim across the neck's end, on the " + (right ? "right" : "left"));
+            }
+
             // Show measures the card before giving its glass the outline: the glass must still be drawn.
             var fresh = new CardView();
             fresh.Show(CardModel.From(ClaudeReading(), new List<SessionStatus>(), true, Now, En), true);

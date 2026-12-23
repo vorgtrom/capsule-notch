@@ -81,11 +81,21 @@ namespace Capsule
             double body = top ? TopLength(cells.Count) : Math.Max(cells.Count, 1) * CellHeight + 2 * Pad;
             double w = Mix(SlimWidth, full, t), h = Mix(SlimLength, body, t), s = Shoulder * t, r = Mix(SlimWidth / 2, Corner, t);
             double along = (body - h) / 2 + Shoulder - s;
-            Geometry g = Outline(w, h, s, r, closed);
+            Geometry g = Outline(w, h, s, r, closed, top || t < 1 ? double.NaN : join);
             g.Transform = new MatrixTransform(top ? new Matrix(0, -1, 1, 0, along, w)   // the screen edge is y = 0
                 : leftEdge ? new Matrix(-1, 0, 0, 1, w, along) : new Matrix(1, 0, 0, 1, full - w, along));
             g.Freeze();
             return g;
+        }
+
+        internal Geometry Rim { get { return Stretched(false); } }
+        double join = double.NaN;
+        // The hover card's neck meets the capsule y DIPs down: its rim is left open there (NaN: nowhere).
+        public void SetJoin(double y)
+        {
+            if (y.Equals(join)) return;
+            join = y;
+            glass.Apply(Shape, Stretched(false), 0);
         }
 
         static double Mix(double from, double to, double t) { return from + (to - from) * t; }
@@ -209,14 +219,15 @@ namespace Capsule
         // screen edge (x = PillWidth) smoothly above and below it. Mirrored for the left edge.
         public static Geometry PillGeometry(int count, bool left)
         {
-            Geometry g = Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, Shoulder, Corner, true);
+            Geometry g = Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, Shoulder, Corner, true, double.NaN);
             if (left) g.Transform = new ScaleTransform(-1, 1, PillWidth / 2, 0);
             g.Freeze();
             return g;
         }
 
-        // The capsule against a right screen edge (x = w), its body h long between two shoulders of radius s, its corners r.
-        static Geometry Outline(double w, double h, double s, double r, bool closed)
+        // The capsule against a right screen edge (x = w), its body h long between two shoulders of radius s, its corners r. The rim's
+        // open line also skips the hover card's neck, at join.
+        static Geometry Outline(double w, double h, double s, double r, bool closed, double join)
         {
             var g = new StreamGeometry();
             using (StreamGeometryContext ctx = g.Open())
@@ -225,6 +236,12 @@ namespace Capsule
                 ctx.ArcTo(new Point(w - s, s), new Size(s, s), 0, false, SweepDirection.Clockwise, true, false);
                 ctx.LineTo(new Point(r, s), true, false);
                 ctx.ArcTo(new Point(0, s + r), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, false);
+                double half = CardView.PointerHeight / 2;
+                if (!closed && join - half >= s + r && join + half <= s + h - r)
+                {
+                    ctx.LineTo(new Point(0, join - half), true, false);
+                    ctx.LineTo(new Point(0, join + half), false, false);
+                }
                 ctx.LineTo(new Point(0, s + h - r), true, false);
                 ctx.ArcTo(new Point(r, s + h), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, false);
                 ctx.LineTo(new Point(w - s, s + h), true, false);

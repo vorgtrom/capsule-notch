@@ -39,8 +39,8 @@ namespace Capsule
             return p;
         }
 
-        // The card window beside a ring, placed as HoverCard places it: a card of 288 x 300 DIPs (pointer included), 4 DIPs
-        // from the capsule, with 16 DIPs of room for its shadow around it. The capsule is 56 DIPs wide, in the middle of a
+        // The card window beside a ring, placed as HoverCard places it: a card of 288 x 300 DIPs (neck included), touching
+        // the capsule, with 16 DIPs of room for its shadow around it. The capsule is 56 DIPs wide, in the middle of a
         // 1920 x 1040 work area.
         static RECT CardWindow(bool leftEdge, double scale, out RECT cell)
         {
@@ -51,12 +51,12 @@ namespace Capsule
             int width = (int)Math.Ceiling((CardView.CardWidth + CardView.PointerWidth) * scale);
             int height = (int)Math.Ceiling(300 * scale);
             int pointer;
-            RECT card = Layout.CardRect(cell, leftEdge, work, width, height, (int)Math.Round(4 * scale), out pointer);
+            RECT card = Layout.CardRect(cell, leftEdge, work, width, height, 0, out pointer);
             return Layout.Inflate(card, (int)Math.Round(CardView.ShadowMargin * scale));
         }
 
-        // The anchor is the ring's centre on the capsule's inner edge: in the card's own DIPs, 4 DIPs (the gap) beyond the
-        // pointer's tip, level with the pointer. For both screen edges, at 100% and at 150%.
+        // The anchor is the ring's centre on the capsule's inner edge: in the card's own DIPs, the end of
+        // its neck, level with it. For both screen edges, at 100% and at 150%.
         static void AnchorsOnTheRingsInnerEdge()
         {
             foreach (bool leftEdge in new[] { false, true })
@@ -67,7 +67,7 @@ namespace Capsule
                     Point anchor = CardMotion.ToView(CardMotion.AnchorPx(window, cell, leftEdge), scale, CardView.ShadowMargin);
                     string where = (leftEdge ? "left" : "right") + " edge at " + (int)(scale * 100) + "%";
                     double tip = leftEdge ? 0 : CardView.CardWidth + CardView.PointerWidth;
-                    TestRunner.Near(leftEdge ? tip - 4 : tip + 4, anchor.X, where + ": the anchor is on the capsule's inner edge, 4 DIPs beyond the pointer's tip");
+                    TestRunner.Near(tip, anchor.X, where + ": the anchor is on the capsule's inner edge, where the neck ends");
                     TestRunner.Near(150, anchor.Y, where + ": level with the pointer, at the ring's centre");
                 }
             RECT c;
@@ -164,11 +164,11 @@ namespace Capsule
                 {
                     RECT cell = R(work.Right - capsuleWidth, (int)Math.Round(ringTop * scale), work.Right, (int)Math.Round((ringTop + 40) * scale));
                     int pointer;
-                    RECT card = Layout.CardRect(cell, false, work, width, height, (int)Math.Round(4 * scale), out pointer);
+                    RECT card = Layout.CardRect(cell, false, work, width, height, 0, out pointer);
                     RECT window = Layout.Inflate(card, (int)Math.Round(CardView.ShadowMargin * scale));
                     Point anchor = CardMotion.ToView(CardMotion.AnchorPx(window, cell, false), scale, CardView.ShadowMargin);
                     string where = "a ring at y " + ringTop + "-" + (ringTop + 40) + " at " + (int)(scale * 100) + "%";
-                    TestRunner.Near(CardView.CardWidth + CardView.PointerWidth + 4, anchor.X, where + ": the anchor is on the capsule's inner edge");
+                    TestRunner.Near(CardView.CardWidth + CardView.PointerWidth, anchor.X, where + ": the anchor is on the capsule's inner edge");
                     TestRunner.Near(ringTop == 40 ? 60 : 260, anchor.Y, where + ": the card is pinned to the work area, the anchor still on the ring's centre");
                 }
             }
