@@ -311,6 +311,7 @@ Click the **Claude** or **Codex** tile in the panel for the Usage page. ← or E
   and your favourite model.
 - **Tokens without cache reads:** input, output and cache writes. Claude re-reads its cached context every turn,
   which would bury everything else, so **Details** shows cache reads apart, with the busiest day and the daily average.
+- **Including cached:** the line under the total adds cache reads, which is the count most other trackers show.
 - **By model / By project** changes the legend, day hover, and **Details**. Projects are ranked by tokens.
   Claude and Codex count together. Capsule can show projects only for logs it has read.
 - **API value** estimates the USD value of the tokens at listed API prices. Hover the amount to see the split by
@@ -319,6 +320,19 @@ Click the **Claude** or **Codex** tile in the panel for the Usage page. ← or E
   included. A turn copied into a forked chat counts once. Claude Code deletes its logs after 30 days, so the first
   launch counts the last 30 days or so; from then on Capsule keeps its own history. Claude Code inside the Claude
   desktop app keeps its logs where Capsule can't see them, so those sessions aren't counted.
+
+### Share card
+
+Click the share icon at the top of the Usage page to turn your usage into a picture.
+
+<img src="docs/images/share-card.png" width="600" alt="A share card: 1.3B tokens, a 26-week heatmap, and a capsule on the right with active days, longest streak and favourite model">
+
+- **Copy image**, **Save PNG** (2400 × 1350), or **Copy caption**, which has the link to Capsule.
+- **What it covers:** the last 26 weeks up to today, or from your first day if that's later. The big number includes
+  cached tokens. With under 8 weeks of history, it shows a bar for each day instead of the heatmap.
+- **What it never shows:** project names, limits or sessions. **Show API value** is off until you turn it on, and says
+  it's an estimate, not a bill. **Light card** switches between the dark and light looks.
+- It's made on your PC. Nothing is uploaded, and it needs no account.
 
 ### Pace
 

@@ -249,9 +249,23 @@ namespace Capsule
                 if (rng.NextDouble() < (weekend ? 0.55 : 0.12)) continue;
                 double scale = (weekend ? 0.35 : 1.0) * (0.25 + rng.NextDouble()) * (1 + 0.6 * Math.Sin(d / 9.0));
                 for (int i = 0; i < models.Length; i++)
-                    add(day, i, projectMix[projectRng.Next(projectMix.Length)], (long)(week[3][i] * scale), 0);
+                    add(day, i, projectMix[projectRng.Next(projectMix.Length)], (long)(week[3][i] * scale), (long)(week[3][i] * scale) * 27);
             }
             DateTime wednesday = saturday.AddDays(-3);
+            // The share card, and in dark a new user's, with 12 days on record.
+            ShareCardModel card = ShareCardModel.Build(store, detail, wednesday, en);
+            SavePng(ShareCard.Draw(card, Theme.Current.Light, false, en), Path.Combine(dir, "share-card" + suffix + ".png"));
+            var shareWindow = new ShareCardWindow(card, en);
+            shareWindow.ValueBox.IsChecked = true;
+            shareWindow.Refresh();
+            SaveCaptureContent(shareWindow, dir, "share-window" + suffix + ".png", 744, 541);
+            if (suffix == "")
+            {
+                var few = new UsageStore { BackfillDone = true };
+                foreach (var d in store.Days.Where(d => string.CompareOrdinal(d.Key, wednesday.AddDays(-11).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) >= 0))
+                    foreach (var p in d.Value) few.Add(d.Key, p.Key, p.Value[0], p.Value[1]);
+                SavePng(ShareCard.Draw(ShareCardModel.Build(few, null, wednesday, en), false, false, en), Path.Combine(dir, "share-card-new.png"));
+            }
             foreach (bool byProject in suffix == "" ? new[] { false, true } : new[] { false })
             {
                 UsageModel m = UsageModel.Build(store, detail, UsagePeriod.Heat, 0, wednesday, en, !Theme.Current.Light, byProject);

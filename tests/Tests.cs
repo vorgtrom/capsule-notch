@@ -115,6 +115,7 @@ namespace Capsule
             Run("ReviewCard", ReviewCardTests.Run);
             Run("RingsFocusClipboard", RingsFocusClipboardTests.Run);
             Run("FocusHeat", FocusHeatTests.Run);
+            Run("ShareCard", ShareCardTests.Run);
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
