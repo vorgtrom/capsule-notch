@@ -159,7 +159,7 @@ namespace Capsule
         // The hover card's neck meets the capsule at this height on the screen (HoverCard.Joined).
         public void Join(double screenY)
         {
-            if (IsVisible) view.SetJoin(double.IsNaN(screenY) ? screenY : view.PointFromScreen(new Point(0, screenY)).Y);
+            view.SetJoin(IsVisible && !double.IsNaN(screenY) ? view.PointFromScreen(new Point(0, screenY)).Y : double.NaN);
         }
 
         // The capsule is stretching: its blur keeps to its shape.

@@ -163,6 +163,11 @@ namespace Capsule
             view.SetPointer(60);
             TestRunner.Check(view.Outline.FillContains(new Point(2, 60)) && !view.Outline.FillContains(new Point(2, 20)), "a left-edge card points left");
 
+            // The blur is cut to a copy of the outline moved into the window, which replaces any transform the outline has.
+            Geometry cut = CardView.MakeOutline(200, true, 60).CloneCurrentValue();
+            cut.Transform = new TranslateTransform(10, 0);
+            TestRunner.Check(cut.FillContains(new Point(10 + CardView.CardWidth + CardView.PointerWidth - 2, 60)) && !cut.FillContains(new Point(12 + CardView.CardWidth, 20)), "the blur's cut has its neck on the right too");
+
             // The rim is open where the neck meets the capsule, and only there.
             foreach (bool right in new[] { true, false })
             {

@@ -151,25 +151,28 @@ namespace Capsule
         {
             double left = PointerWidth, right = PointerWidth + CardWidth, half = PointerHeight / 2, bend = PointerWidth / 2;
             Size corner = new Size(Radius, Radius), curve = new Size(bend, bend);
+            // Mirrored point by point, not with a Transform: the blur's cut sets its own (HoverCard.Place).
+            Func<double, double, Point> at = (x, down) => new Point(pointRight ? right - x : x, down);
+            SweepDirection with = pointRight ? SweepDirection.Counterclockwise : SweepDirection.Clockwise;
+            SweepDirection against = pointRight ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
             var g = new StreamGeometry();
-            using (StreamGeometryContext ctx = g.Open())   // the capsule on the card's left; mirrored for the right
+            using (StreamGeometryContext ctx = g.Open())   // measured from the capsule's side
             {
-                ctx.BeginFigure(new Point(0, y - half), closed, closed);
-                ctx.ArcTo(new Point(bend, y - half + bend), curve, 0, false, SweepDirection.Counterclockwise, true, false);
-                ctx.ArcTo(new Point(left, y - half), curve, 0, false, SweepDirection.Counterclockwise, true, false);
-                ctx.LineTo(new Point(left, Radius), true, false);
-                ctx.ArcTo(new Point(left + Radius, 0), corner, 0, false, SweepDirection.Clockwise, true, false);
-                ctx.LineTo(new Point(right - Radius, 0), true, false);
-                ctx.ArcTo(new Point(right, Radius), corner, 0, false, SweepDirection.Clockwise, true, false);
-                ctx.LineTo(new Point(right, height - Radius), true, false);
-                ctx.ArcTo(new Point(right - Radius, height), corner, 0, false, SweepDirection.Clockwise, true, false);
-                ctx.LineTo(new Point(left + Radius, height), true, false);
-                ctx.ArcTo(new Point(left, height - Radius), corner, 0, false, SweepDirection.Clockwise, true, false);
-                ctx.LineTo(new Point(left, y + half), true, false);
-                ctx.ArcTo(new Point(bend, y + half - bend), curve, 0, false, SweepDirection.Counterclockwise, true, false);
-                ctx.ArcTo(new Point(0, y + half), curve, 0, false, SweepDirection.Counterclockwise, true, false);
+                ctx.BeginFigure(at(0, y - half), closed, closed);
+                ctx.ArcTo(at(bend, y - half + bend), curve, 0, false, against, true, false);
+                ctx.ArcTo(at(left, y - half), curve, 0, false, against, true, false);
+                ctx.LineTo(at(left, Radius), true, false);
+                ctx.ArcTo(at(left + Radius, 0), corner, 0, false, with, true, false);
+                ctx.LineTo(at(right - Radius, 0), true, false);
+                ctx.ArcTo(at(right, Radius), corner, 0, false, with, true, false);
+                ctx.LineTo(at(right, height - Radius), true, false);
+                ctx.ArcTo(at(right - Radius, height), corner, 0, false, with, true, false);
+                ctx.LineTo(at(left + Radius, height), true, false);
+                ctx.ArcTo(at(left, height - Radius), corner, 0, false, with, true, false);
+                ctx.LineTo(at(left, y + half), true, false);
+                ctx.ArcTo(at(bend, y + half - bend), curve, 0, false, against, true, false);
+                ctx.ArcTo(at(0, y + half), curve, 0, false, against, true, false);
             }
-            if (pointRight) g.Transform = new ScaleTransform(-1, 1, right / 2, 0);
             g.Freeze();
             return g;
         }
