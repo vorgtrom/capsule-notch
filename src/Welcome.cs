@@ -47,13 +47,15 @@ namespace Capsule
             intro.Margin = new Thickness(4, 0, 4, 0);
             panel.Children.Add(intro);
             panel.Children.Add(Heading("Using it"));
-            panel.Children.Add(Tip("Hover", "a ring to see its details"));
-            panel.Children.Add(Tip("Click", "the capsule to open the panel"));
-            panel.Children.Add(Tip("Drag", "it to the left, right or top edge"));
-            panel.Children.Add(Tip("Right-click", "it for the menu"));
-            if (shortcut != "") panel.Children.Add(Tip(shortcut, "to open the panel from anywhere"));
+            var tips = new StackPanel();
+            tips.Children.Add(Tip("Hover", "a ring to see its details"));
+            tips.Children.Add(Tip("Click", "the capsule to open the panel"));
+            tips.Children.Add(Tip("Drag", "it to the left, right or top edge"));
+            tips.Children.Add(Tip("Right-click", "it for the menu"));
+            if (shortcut != "") tips.Children.Add(Tip(shortcut, "to open the panel from anywhere"));
+            panel.Children.Add(Tile(tips));
             panel.Children.Add(Heading("Set it up"));
-            panel.Children.Add(setup);
+            panel.Children.Add(Tile(setup));
             Button done = CaptureControls.Button("_Done", Close);
             done.HorizontalAlignment = HorizontalAlignment.Right;
             done.MinWidth = 84;
@@ -121,6 +123,22 @@ namespace Capsule
             words.Children.Add(text);
             row.Children.Add(words);
             return row;
+        }
+
+        // Rows on one tile, like the panel's.
+        static Border Tile(UIElement rows)
+        {
+            Theme theme = Theme.Current;
+            return new Border
+            {
+                Child = rows,
+                Background = theme.Brush(theme.Tile),
+                BorderBrush = theme.Brush(theme.TileRim),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 4, 4, 0),
+            };
         }
 
         static UIElement Heading(string text)
