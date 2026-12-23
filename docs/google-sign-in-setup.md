@@ -1,12 +1,12 @@
 # Setting up Capsule's Google sign-in
 
 For the maintainer. This gives release builds a one-click **Sign in with Google** button. It's done once, in the Google
-account that owns the Capsule sign-in app (exxojamesyap@gmail.com), plus two GitHub secrets. Nothing secret goes in
+account that owns the Capsule sign-in app, plus two GitHub secrets. Nothing secret goes in
 this repository: release builds get the client ID and secret from the GitHub secrets at build time.
 
 ## 1. The Google Cloud project
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) signed in as exxojamesyap@gmail.com, and create
+1. Open the [Google Cloud console](https://console.cloud.google.com/) signed in with that account, and create
    a project named **Capsule**.
 2. **APIs & Services → Library:** enable **Google Calendar API** and **Google Tasks API**.
 

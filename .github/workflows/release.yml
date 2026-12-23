@@ -35,6 +35,11 @@ jobs:
           $text = [IO.File]::ReadAllText($file)
           if (-not $text.Contains('"dev"')) { throw 'src\Version.cs has no "dev" version to replace' }
           [IO.File]::WriteAllText($file, $text.Replace('"dev"', '"' + $env:VERSION + '"'), (New-Object Text.UTF8Encoding $false))
+          # And the version Windows shows in each .exe's Properties.
+          $file = Join-Path $PWD 'src\shared\AssemblyInfo.cs'
+          $text = [IO.File]::ReadAllText($file)
+          if (-not $text.Contains('"0.1.0.0"')) { throw 'src\shared\AssemblyInfo.cs has no "0.1.0.0" version to replace' }
+          [IO.File]::WriteAllText($file, $text.Replace('"0.1.0.0"', '"' + $env:VERSION.Substring(1) + '.0"'), (New-Object Text.UTF8Encoding $false))
       - name: Stamp Capsule's Google client
         # One-click Google sign-in: Capsule's own OAuth client, from the repository's secrets, written into the release
         # build only (the source keeps placeholders). Without both secrets the release has no built-in client and offers

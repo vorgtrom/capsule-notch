@@ -71,7 +71,8 @@ Then start it with `capsule-notch` in a terminal.
 2. Unzip it into a folder that stays, such as `Documents\Capsule`.
 3. Start `Capsule.exe`.
    - Capsule isn't code-signed, so Windows may say **Windows protected your PC**. Click **More info**, then **Run
-     anyway**. GitHub builds and tests each release from the code in this repo; the zip's SHA-256 is next to it.
+     anyway**. GitHub builds and tests each release from the code in this repo; the zip's SHA-256 is next to it. See the
+     [code signing policy](https://vorgtrom.github.io/capsule-notch/#code-signing-policy).
    - If your antivirus objects, see [Antivirus](#antivirus).
 
 **Or build it yourself**, with the C# compiler that ships with Windows, so nothing is downloaded and nothing
