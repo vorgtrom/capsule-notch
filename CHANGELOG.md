@@ -16,6 +16,7 @@ download for each one. A release takes its notes from its section here.
   slides along it from ring to ring.
 - **A clearer card.** The limit closest to running out is in large type, and the others take one line each. Finished
   sessions are left out; the panel still lists them.
+- **The whole month on the Calendar tab.** It sits under today's and tomorrow's events, with no extra click.
 - **Tidier screens.** Settings and the welcome window group their rows on tiles, the Usage page leads with its total, and
   the Music tile fades in the artwork's own colour.
 - **Easier to read.** "Near limit" is now clear in light mode, your chosen answer to a question is outlined, and **Next**
