@@ -95,6 +95,17 @@ namespace Capsule
             return whole.ToString("0", CultureInfo.InvariantCulture) + units[u];
         }
 
+        // Token counts where the size is the point: 13.3B, 67.7M, 578M. One decimal under 100.
+        public static string TokensFine(long n)
+        {
+            if (n < 1000) return Tokens(n);
+            string[] units = { "K", "M", "B", "T" };
+            double v = n;
+            int u = -1;
+            while (v >= 999.5 && u < units.Length - 1) { v /= 1000; u++; }
+            return v.ToString(v < 99.95 ? "0.#" : "0", CultureInfo.InvariantCulture) + units[u];
+        }
+
         public static string PlanName(string plan)
         {
             if (string.IsNullOrEmpty(plan)) return "";

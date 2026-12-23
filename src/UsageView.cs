@@ -14,6 +14,7 @@ namespace Capsule
     public sealed class UsageView : StackPanel
     {
         const string BackGlyph = "", PrevGlyph = "", NextGlyph = "", DownGlyph = "", UpGlyph = "";   // icon-font glyphs, kept as escapes
+        const string ShareGlyph = "\uE72D";
         public const double ChartHeight = 120;
 
         readonly DockPanel header = new DockPanel { LastChildFill = false };
@@ -23,7 +24,7 @@ namespace Capsule
         bool detailsOpen;
         RadioButton selectedGrouping;
 
-        public event Action BackClicked, PreviousClicked, NextClicked;
+        public event Action BackClicked, PreviousClicked, NextClicked, ShareClicked;
         public event Action<UsagePeriod> PeriodChosen;
         public event Action<bool> GroupingChosen;
 
@@ -71,6 +72,10 @@ namespace Capsule
             Border previous = Icon(PrevGlyph, "Previous", delegate { if (PreviousClicked != null) PreviousClicked(); }, true);
             DockPanel.SetDock(previous, Dock.Right);
             header.Children.Add(previous);
+            bool canShare = model.ShareBlocked == "";
+            Border share = Icon(ShareGlyph, canShare ? "Share" : model.ShareBlocked, delegate { if (model.ShareBlocked == "" && ShareClicked != null) ShareClicked(); }, canShare);
+            DockPanel.SetDock(share, Dock.Right);
+            header.Children.Add(share);
             TextBlock title = CardView.MakeText("Usage", 15, Palette.Text, FontWeights.SemiBold);
             title.VerticalAlignment = VerticalAlignment.Center;
             header.Children.Add(title);
@@ -92,6 +97,7 @@ namespace Capsule
             unit.Margin = new Thickness(6, 0, 0, 6);
             total.Children.Add(unit);
             body.Children.Add(total);
+            if (model.WithCached != "") body.Children.Add(CardView.MakeText(model.WithCached, 12.5, Palette.Secondary, FontWeights.Normal));
             if (model.ApiValue != "")
             {
                 TextBlock estimate = CardView.MakeText(model.ApiValue, 12.5, Palette.Secondary, FontWeights.Normal);

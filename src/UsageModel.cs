@@ -49,6 +49,8 @@ namespace Capsule
         public bool MissingPrices;
         public string DetailSince = "";   // "Oct 17" when the project and price breakdown starts after the period's first used day
         public long Total;
+        public string WithCached = "";     // "13.3B including cached", the count other trackers show; "" when nothing was cached
+        public string ShareBlocked = "";   // why there is no share card yet; "" when there is one
         public List<UsageBar> Bars = new List<UsageBar>();
         public List<LegendRow> Legend = new List<LegendRow>();
         public List<string> Details = new List<string>();
@@ -99,6 +101,15 @@ namespace Capsule
                 if (dayTotal > 0 && firstUsed == null) firstUsed = d;
             }
             m.Total = perModel.Values.Sum();
+            long cached = perTool.Values.Sum(t => t[1]);
+            if (cached > 0) m.WithCached = Format.TokensFine(m.Total + cached) + " including cached";
+            // The card always covers the latest weeks, whichever ones this page shows.
+            DateTime shareFrom, shareTo;
+            Range(UsagePeriod.Heat, 0, today, culture, out shareFrom, out shareTo);
+            string firstShared = DayKey(shareFrom), lastShared = DayKey(today);
+            if (!store.BackfillDone) m.ShareBlocked = "Still reading your logs";
+            else if (!store.Days.Any(d => string.CompareOrdinal(d.Key, firstShared) >= 0 && string.CompareOrdinal(d.Key, lastShared) <= 0 && d.Value.Values.Any(v => v[0] > 0)))
+                m.ShareBlocked = "Nothing to share yet: no activity in the last 26 weeks";
             List<string> ordered = perModel.Where(p => p.Value > 0).OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key).ToList();
             List<string> shown = ordered.Take(ordered.Count > LegendMax ? LegendMax - 1 : LegendMax).ToList();
             Dictionary<string, string> colors = Colors(shown, dark);

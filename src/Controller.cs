@@ -316,6 +316,7 @@ namespace Capsule
             panel.View.UsageClicked += delegate { Guard("usage", OpenUsage); };
             panel.View.Usage.PeriodChosen += delegate(UsagePeriod p) { Guard("usage", delegate { usagePeriod = p; usageOffset = 0; ShowUsage(); }); };
             panel.View.Usage.GroupingChosen += delegate(bool byProject) { Guard("usage", delegate { SetUsageGrouping(byProject); }); };
+            panel.View.Usage.ShareClicked += delegate { Guard("share card", ShowShareCard); };
             panel.View.Usage.PreviousClicked += delegate { Guard("usage", delegate { usageOffset--; ShowUsage(); }); };
             panel.View.Usage.NextClicked += delegate { Guard("usage", delegate { if (usageOffset < 0) usageOffset++; ShowUsage(); }); };
             panel.View.MonthClosed += delegate { calendar.CloseMonth(); };
@@ -1582,6 +1583,18 @@ namespace Capsule
                     string reset = Format.ResetText(w.ResetsAtMs, now, culture);
                     return new PaceLine { Text = head + (reset == "" ? "no forecast yet" : char.ToLowerInvariant(reset[0]) + reset.Substring(1)) };
             }
+        }
+
+        ShareCardWindow shareCard;
+
+        void ShowShareCard()
+        {
+            if (shareCard != null) { shareCard.Activate(); return; }
+            ShareCardModel m = ShareCardModel.Build(history.Snapshot, history.DetailSnapshot, DateTime.Today, CultureInfo.CurrentCulture);
+            if (m == null) return;
+            shareCard = new ShareCardWindow(m, CultureInfo.CurrentCulture);
+            shareCard.Closed += delegate { shareCard = null; };
+            shareCard.Show();
         }
 
         void ShowUsageIfOpen()

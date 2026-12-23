@@ -5,6 +5,11 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **Share your usage as a picture.** The Usage page has a Share button. It makes a card with your total tokens, longest
+  streak, active days, favourite model and the last 26 weeks. Copy it, save it as a PNG, or copy a caption with the link.
+  The card is made on your PC and nothing is uploaded. It never shows project names, limits or sessions, and API value
+  stays off unless you turn it on.
+- **The Usage page also gives your total including cached tokens,** the count most other trackers show.
 - **The 5-hour limit is always on top of the card,** with the weekly limits under it. The ring still shows whichever limit
   is closest to running out.
 - **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
