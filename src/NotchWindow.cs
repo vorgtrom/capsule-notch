@@ -48,6 +48,7 @@ namespace Capsule
             Title = "Capsule";
             view.HorizontalAlignment = HorizontalAlignment.Left;
             view.VerticalAlignment = VerticalAlignment.Top;
+            view.ShapeChanged += CutGlass;
             Content = view;
             AllowDrop = true;
             PreviewDragEnter += OnFileDragOver;
@@ -152,12 +153,23 @@ namespace Capsule
         public void UpdateSlim()
         {
             bool slim = SlimWhenIdle && !IsMouseOver && !pressed && !KeepWide();
-            if (view.SetSlim(slim) && glass != null && monitor != null)
-            {
-                RECT r;
-                Native.GetWindowRect(hwnd, out r);
-                glass.SetShape(view.Shape, monitor.Scale, r.Width, r.Height);
-            }
+            view.SetSlim(slim);
+        }
+
+        double joinedAt = double.NaN;
+        // The hover card's neck meets the capsule at this height on the screen (HoverCard.Joined).
+        public void Join(double screenY)
+        {
+            joinedAt = screenY;
+            view.SetJoin(IsVisible && !double.IsNaN(screenY) ? view.PointFromScreen(new Point(0, screenY)).Y : double.NaN);
+        }
+
+        // The capsule is stretching: its blur keeps to its shape.
+        void CutGlass()
+        {
+            if (glass == null || monitor == null) return;
+            Size size = view.ViewSize;
+            glass.SetShape(view.Shape, monitor.Scale, (int)Math.Round(size.Width * monitor.Scale), (int)Math.Round(size.Height * monitor.Scale));
         }
 
         // Every 2 s from the Controller: stay above other topmost windows, the glass right below.
@@ -201,6 +213,7 @@ namespace Capsule
             RECT r = TopEdge ? Layout.NotchRectTop(monitor.Work, position, width, height) : Layout.NotchRect(monitor.Work, LeftEdge, position, width, height);
             Native.MovePair(hwnd, GlassHandle, r.Left, r.Top, r.Width, r.Height);
             if (glass != null) glass.SetShape(view.Shape, monitor.Scale, r.Width, r.Height);
+            Join(joinedAt);   // an open card stayed where it was
         }
 
         // A cell's ring in physical screen pixels, for placing the card beside it.

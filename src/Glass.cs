@@ -227,8 +227,12 @@ namespace Capsule
         public void Show() { if (!broken && !disposed) ShowWindow(hwnd, SW_SHOWNOACTIVATE); }
         public void Hide() { if (!disposed) ShowWindow(hwnd, SW_HIDE); }
 
+        // WPF's drawing reaches the screen a few frames after it is asked for; the compositor's at once. Held back this long as
+        // a window opens, the blur doesn't run ahead of the content as a faint larger box. (Measured by filming the screen.)
+        static readonly TimeSpan Behind = TimeSpan.FromMilliseconds(50);
+
         // Fades the blur in (appear) or out over ms milliseconds, sliding it dx pixels as it goes, in step with the
-        // panel's own fade and slide: the same ease-out, and each movement starts from wherever the blur is when this
+        // content's own motion, and each movement starts from wherever the blur is when this
         // is called, so turning round halfway doesn't make it jump. A compositor error breaks the layer, as in SetShape:
         // it must never stop Capsule or leave the panel shown but inactive.
         public void Animate(bool appear, float dx, int ms)
@@ -239,13 +243,16 @@ namespace Capsule
                 var easeOut = EaseOut();
                 var fade = compositor.CreateScalarKeyFrameAnimation();
                 fade.InsertExpressionKeyFrame(0f, "this.StartingValue");
-                fade.InsertKeyFrame(1f, appear ? 1f : 0f, easeOut);
+                // In: late, so the blur is still faint while its size and the content's can differ.
+                fade.InsertKeyFrame(1f, appear ? 1f : 0f, appear ? compositor.CreateCubicBezierEasingFunction(new Vec2(0.55f, 0.055f), new Vec2(0.675f, 0.19f)) : easeOut);
                 fade.Duration = TimeSpan.FromMilliseconds(ms);
+                if (appear) fade.DelayTime = Behind;
                 blur.StartAnimation("Opacity", fade);
                 var slide = compositor.CreateVector3KeyFrameAnimation();
                 slide.InsertExpressionKeyFrame(0f, "this.StartingValue");
                 slide.InsertKeyFrame(1f, new Vec3(appear ? 0f : dx, 0f, 0f), easeOut);
                 slide.Duration = TimeSpan.FromMilliseconds(ms);
+                if (appear) slide.DelayTime = Behind;
                 blur.StartAnimation("Offset", slide);
             }
             catch (Exception e) { Break(e, "animated"); }
@@ -279,6 +286,7 @@ namespace Capsule
                 grow.InsertExpressionKeyFrame(0f, "this.StartingValue");
                 grow.InsertKeyFrame(1f, new Vec3(size, size, 1f), EaseOut());
                 grow.Duration = TimeSpan.FromMilliseconds(ms);
+                if (size >= 1f) grow.DelayTime = Behind;
                 blur.StartAnimation("Scale", grow);
             }
             catch (Exception e) { Break(e, "animated"); }

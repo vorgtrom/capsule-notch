@@ -370,14 +370,15 @@ namespace Capsule
             }
             else if (m.Kind == PromptCardModel.Question)
             {
-                advance = Pill(m.IsLast ? "Send" : "Next", m.IsLast ? PromptAction.Send : PromptAction.Next);
+                advance = Pill(m.IsLast ? "Send" : "Next", m.IsLast ? PromptAction.Send : PromptAction.Next, true);
                 buttons.Children.Add(advance);
                 SetCanAdvance(m.CanAdvance);
             }
             string answerIn = "Answer in " + m.AppName;
             Border inClaude = Button(CardView.MakeText(answerIn, 12.5, Palette.Secondary, FontWeights.Normal),
                 delegate { Raise(Make(PromptAction.InClaude)); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(10, 4, 10, 5));
-            inClaude.Margin = new Thickness(0, 0, 6, 6);
+            // After an approval's or a plan's buttons it falls on a line of its own, where its text lines up with everything above.
+            inClaude.Margin = new Thickness(m.Kind != PromptCardModel.Question ? -10 : 0, 0, 6, 6);
             AutomationProperties.SetName(inClaude, answerIn);
             buttons.Children.Add(inClaude);
             Children.Add(buttons);
@@ -556,7 +557,7 @@ namespace Capsule
         {
             Theme theme = Theme.Current;
             Color ink = theme.Text;
-            Brush lit = theme.Brush(Color.FromArgb(0x40, ink.R, ink.G, ink.B));
+            Brush lit = theme.Brush(Color.FromArgb(theme.Light ? (byte)0x12 : (byte)0x24, ink.R, ink.G, ink.B));
             var inner = new DockPanel();
             if (multi)
             {
@@ -593,16 +594,30 @@ namespace Capsule
             if (description != "") texts.Children.Add(CardView.Wrap(CardView.MakeText(description, 11.5, Palette.Secondary, FontWeights.Normal)));
             inner.Children.Add(texts);
             Brush rest = chosen && !multi ? lit : theme.Brush(theme.Tile);
-            Border row = Button(inner, click, rest, chosen && !multi ? lit : NotchView.Brush(Palette.Track), new Thickness(10, 6, 10, 7));
+            Border row = Button(inner, click, rest, chosen && !multi ? lit : NotchView.Brush(Palette.Track), new Thickness(9, 5, 9, 6));
+            // The chosen answer is outlined in the text's colour; the others keep the same size with a clear edge.
+            row.BorderThickness = new Thickness(1);
+            row.BorderBrush = chosen && !multi ? NotchView.Brush(Palette.Text) : Brushes.Transparent;
             row.Margin = new Thickness(0, 0, 0, 4);
             AutomationProperties.SetName(row, (description != "" ? label + ", " + description : label) + (chosen ? ", chosen" : ""));
             return row;
         }
 
         // The panel's pill, with this view's own button behaviour.
-        Border Pill(string text, string kind)
+        // main: the step that moves a question on, in the text's colour. Allow and Deny stay equal, so neither is nudged.
+        Border Pill(string text, string kind, bool main = false)
         {
-            Border b = PanelView.PillButton(text, delegate { Raise(Make(kind)); }, Button);
+            Border b;
+            if (main)
+            {
+                Theme theme = Theme.Current;
+                TextBlock label = CardView.MakeText(text, 12.5, Palette.Text, FontWeights.SemiBold);
+                label.Foreground = theme.Light ? Brushes.White : theme.Brush(Color.FromRgb(0x1C, 0x1C, 0x1E));
+                Color ink = theme.Text;
+                b = Button(label, delegate { Raise(Make(kind)); }, NotchView.Brush(Palette.Text), theme.Brush(Color.FromArgb(0xD8, ink.R, ink.G, ink.B)), new Thickness(16, 4, 16, 5));
+                AutomationProperties.SetName(b, text);
+            }
+            else b = PanelView.PillButton(text, delegate { Raise(Make(kind)); }, Button);
             b.Margin = new Thickness(0, 0, 6, 6);
             return b;
         }

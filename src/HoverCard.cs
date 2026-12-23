@@ -129,7 +129,7 @@ namespace Capsule
             return true;
         }
 
-        // cell: the ring's rectangle in physical pixels. The card goes on the screen side of it, pointer aimed at its middle.
+        // cell: the ring's rectangle in physical pixels. The card goes on the screen side of it, touching it, its neck aimed at its middle.
         // Hidden, it unfolds from the ring. Folding away, it turns round from wherever it has got to. Open beside another
         // ring, it takes the new content and size where it is, then glides beside this ring. Otherwise its content is
         // refreshed in place.
@@ -218,6 +218,7 @@ namespace Capsule
         {
             if (monitor == null) return;
             bool appearing = !IsVisible;
+            double neck = view.PointerY;
             bool otherRing = !appearing && !Same(cell, lastCell);
             lastBuild = build;
             lastCell = cell;
@@ -236,7 +237,7 @@ namespace Capsule
             int height = (int)Math.Ceiling(cardHeight * scale);
             int pointerPx = 0;
             RECT card = top ? Layout.Below(cell, monitor.Work, width, height, (int)Math.Round(10 * scale))
-                : Layout.CardRect(cell, leftEdge, monitor.Work, width, height, (int)Math.Round(4 * scale), out pointerPx);
+                : Layout.CardRect(cell, leftEdge, monitor.Work, width, height, 0, out pointerPx);
             double lowest = CardView.Radius + CardView.PointerHeight / 2;
             double highest = cardHeight - CardView.Radius - CardView.PointerHeight / 2;
             view.SetPointer(Math.Max(lowest, Math.Min(highest, pointerPx / scale)));
@@ -261,6 +262,7 @@ namespace Capsule
             {
                 RECT now;
                 Native.GetWindowRect(hwnd, out now);
+                now.Top += (int)Math.Round((neck - view.PointerY) * scale);   // the neck starts where it was, so it slides along the capsule
                 var resized = new RECT { Left = now.Left, Top = now.Top, Right = now.Left + target.Width, Bottom = now.Top + target.Height };
                 Place(resized);   // the new content's size where the card is now, then a glide beside the new ring
                 StartGlide(now.Left, now.Top);
@@ -288,6 +290,7 @@ namespace Capsule
                 return;
             }
             closing = true;
+            Join(null);
             Animate(false);
             hideLater.Stop();
             hideLater.Start();
@@ -301,15 +304,26 @@ namespace Capsule
             StopGlide();
             hideLater.Stop();
             closing = false;
+            Join(null);
             Hide();
         }
 
         static bool Same(RECT a, RECT b) { return a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom; }
 
+        // Where the card's neck meets the capsule, in screen pixels from the top, each time it moves; NaN: nowhere. The
+        // capsule leaves its rim open there, so the two read as one shape.
+        public event Action<double> Joined;
+        void Join(int? top)
+        {
+            if (Joined == null) return;
+            Joined(top == null || lastTop ? double.NaN : top.Value + (CardView.ShadowMargin + view.PointerY) * lastMonitor.Scale);
+        }
+
         // The window at r (pixels), its blur right below it, cut to the card's outline.
         void Place(RECT r)
         {
             Native.MovePair(hwnd, GlassHandle, r.Left, r.Top, r.Width, r.Height);
+            Join(r.Top);
             if (glass != null)
             {
                 // The outline is the card's own; in the window it sits inside the room for the shadow.
@@ -382,6 +396,7 @@ namespace Capsule
                 framesShown = due;
                 POINT p = frames[due - 1];
                 Native.MoveToPairKeepingOrder(hwnd, GlassHandle, p.X, p.Y);   // not lifted over the capsule's inner edge
+                Join(p.Y);
             }
             if (framesShown >= frames.Count) StopGlide();
         }

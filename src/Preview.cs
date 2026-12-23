@@ -595,7 +595,7 @@ namespace Capsule
                 SaveCaptureContent(chooser, dir, "capture-chooser" + suffix + ".png", 720, 230);
                 var qr = new QrResultWindow(new[] { QrContent.From("https://example.com/menu?table=12"), QrContent.From("WIFI:S:Cafe Guest;T:WPA;P:espresso42;;") });
                 SaveCaptureContent(qr, dir, "qr-result" + suffix + ".png", 420, 330);
-                SaveCaptureContent(new WelcomeWindow(new WelcomeState { ClaudeHere = true, ClaudeConnected = true, CodexHere = true }, HotkeyText.Default), dir, "welcome" + suffix + ".png", 500, 600);
+                SaveCaptureContent(new WelcomeWindow(new WelcomeState { ClaudeHere = true, ClaudeConnected = true, CodexHere = true }, HotkeyText.Default), dir, "welcome" + suffix + ".png", 500, 640);
                 var progress = new CaptureProgressWindow();
                 progress.Update(new CaptureProgress { FrameCount = 7, Rows = 2400, Paused = true, Status = "Move the pointer inside the selected area." });
                 SaveCaptureContent(progress, dir, "capture-progress" + suffix + ".png", 360, 130);

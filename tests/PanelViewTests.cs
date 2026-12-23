@@ -36,6 +36,7 @@ namespace Capsule
             ShowsTheRefreshIcon();
             ShowsTheSettingsIcons();
             SurvivesBeingClosed();
+            GrowsFromInsideItsWindow();
             DiskNoteIsAmberEvenBeforeSetup();
             SettingsPages();
             SessionsFold();
@@ -534,7 +535,7 @@ namespace Capsule
             var e = root as UIElement;
             if (e != null && e.Visibility != Visibility.Visible) return null;
             var t = root as TextBlock;
-            if (t != null && t.Text == text) return t;
+            if (t != null && (t.Text == text || System.Windows.Automation.AutomationProperties.GetName(t) == text)) return t;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             {
                 TextBlock found = FindText(VisualTreeHelper.GetChild(root, i), text);
@@ -727,6 +728,13 @@ namespace Capsule
             view.ShowEverySetting();
             Lay(view);
             TestRunner.Check(HasText(view, back), "with the settings shown, the back button has its arrow, U+E72B");
+        }
+
+        static void GrowsFromInsideItsWindow()
+        {
+            TestRunner.Eq(new Point(0, 120), PanelWindow.Within(new Point(0, 120), 20, 360, 500, false), "beside the capsule, it grows from the capsule's middle");
+            TestRunner.Eq(new Point(0, 140), PanelWindow.Within(new Point(0, 300), 20, 360, 120, false), "a short panel above the capsule grows from its own lower edge, not from outside its window");
+            TestRunner.Eq(new Point(20, 0), PanelWindow.Within(new Point(-50, 0), 20, 360, 500, true), "along the top, the same sideways");
         }
 
         // Alt+F4 (or any other close request) must only dismiss the panel: a WPF window that has been closed can never be

@@ -403,6 +403,7 @@ namespace Capsule
             askField.BorderThickness = new Thickness(1);
             askField.BorderBrush = theme.Brush(theme.TileRim);
             foreach (Border box in new[] { ideaField, askField, (Border)secretBox.Parent, (Border)linkBox.Parent, shortcutBox, captureShortcutBox, (Border)clientIdBox.Parent, (Border)clientSecretBox.Parent, (Border)calendarLinkBox.Parent, (Border)githubRepoBox.Parent }) box.Background = NotchView.Brush(Palette.Track);
+            askField.Background = theme.Brush(theme.Tile);   // like the tiles above and below it, not a grey bar between them
             foreach (Control box in new Control[] { ideaBox, askBox, secretBox, linkBox, clientIdBox, clientSecretBox, calendarLinkBox, githubRepoBox }) box.Foreground = NotchView.Brush(Palette.Text);
             githubRepoBox.CaretBrush = NotchView.Brush(Palette.Text);
             StyleAction(githubSave);
@@ -480,6 +481,7 @@ namespace Capsule
             TextBlock settingsTitle = CardView.MakeText("Settings", 15, Palette.Text, FontWeights.SemiBold);
             settingsTitle.VerticalAlignment = VerticalAlignment.Center;
             settingsHeader.Children.Add(settingsTitle);
+            foreach (Action restyle in connectionRestyle) restyle();
             foreach (TextBlock label in settingsLabels) label.Foreground = NotchView.Brush(Palette.Secondary);
             saveButtonHost.Child = PillButton("Save and test", SaveNotion);
             RenderGoogle();
@@ -535,7 +537,9 @@ namespace Capsule
             Color c = tint.Value, toward = theme.Light ? Colors.White : Colors.Black;
             double keep = theme.Light ? 0.45 : 0.55;
             var shade = Color.FromArgb(0xF0, (byte)(c.R * keep + toward.R * (1 - keep)), (byte)(c.G * keep + toward.G * (1 - keep)), (byte)(c.B * keep + toward.B * (1 - keep)));
-            var fill = new LinearGradientBrush(shade, theme.Tile, new Point(0, 0), new Point(0, 1));
+            var fill = new LinearGradientBrush(shade,
+                theme.Light ? theme.Tile : Color.FromArgb(0x38, shade.R, shade.G, shade.B),   // the dark tile is see-through white: fading to it went through a grey band
+                new Point(0, 0), new Point(0, 1));
             fill.Freeze();
             musicTile.Background = fill;
         }
@@ -709,6 +713,25 @@ namespace Capsule
                     if (Grid.GetRow(child) == row && child.Visibility == Visibility.Visible) shown = true;
                 if (row > 0) tiles.RowDefinitions[row - 1].Height = new GridLength(shown && above ? Gap : 0);
                 above |= shown;
+            }
+        }
+
+        // The pages' own fade, over the panel's: they lag behind the shape as it grows, so it opens first and fills after.
+        // No start is set, so a panel turned round halfway doesn't jump.
+        internal void FadePages(double to, int ms, bool late)
+        {
+            foreach (UIElement page in Children)
+            {
+                if (page == glass) continue;
+                page.BeginAnimation(OpacityProperty, null);
+                if (ms <= 0)
+                {
+                    page.Opacity = to;
+                    continue;
+                }
+                var fade = CardMotion.Motion(to, ms);
+                if (late) fade.EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                page.BeginAnimation(OpacityProperty, fade);
             }
         }
 
@@ -992,6 +1015,8 @@ namespace Capsule
             RaiseResized();
         }
 
+        readonly System.Collections.Generic.List<Action> connectionRestyle = new System.Collections.Generic.List<Action>();
+
         // A service on the Connections page: one line with its name and how it stands ("Connected", "Off", the place),
         // which opens its setup underneath. Closed at first, so the page is a short list.
         UIElement Connection(string key, string title, UIElement setup)
@@ -1023,13 +1048,23 @@ namespace Capsule
                 RaiseResized();
             };
             connectionOpen[key] = show;
-            Border row = Button(line, delegate { show(setup.Visibility != Visibility.Visible); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(10, 8, 10, 8));
+            Border row = Button(line, delegate { show(setup.Visibility != Visibility.Visible); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(11, 9, 11, 10));
             System.Windows.Automation.AutomationProperties.SetName(row, title);
-            row.Margin = new Thickness(Pad - 6, 0, Pad - 6, 2);   // its text lines up with the settings' own
+            row.CornerRadius = new CornerRadius(11);
+            ((FrameworkElement)setup).Margin = new Thickness(11, 0, 11, 11);
             var box = new StackPanel();
             box.Children.Add(row);
             box.Children.Add(setup);
-            return box;
+            var tile = new Border { Child = box, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Margin = new Thickness(Pad, 0, Pad, 8) };
+            connectionRestyle.Add(delegate
+            {
+                Theme theme = Theme.Current;
+                tile.Background = theme.Brush(theme.Tile);
+                tile.BorderBrush = theme.Brush(theme.TileRim);
+                name.Foreground = NotchView.Brush(Palette.Text);
+                status.Foreground = chevron.Foreground = NotchView.Brush(Palette.Secondary);
+            });
+            return tile;
         }
 
         // Every page at once, each service open: the previews and the tests read the settings as one list.
@@ -1038,7 +1073,7 @@ namespace Capsule
             foreach (StackPanel page in new[] { generalPage, connectionsPage, keysPage }) page.Visibility = Visibility.Visible;
             foreach (UIElement c in connectionsPage.Children)
             {
-                var box = c as StackPanel;
+                var box = ((Border)c).Child as StackPanel;
                 if (box != null && box.Children.Count == 2) box.Children[1].Visibility = Visibility.Visible;
             }
             RaiseResized();
@@ -1774,30 +1809,20 @@ namespace Capsule
             else
             {
                 var usageLine = new WrapPanel { Margin = new Thickness(0, 2, 0, 0), Opacity = t.Dimmed ? 0.45 : 1 };
-                usageLine.Children.Add(CardView.MakeText(t.Percent, 22, Palette.Text, FontWeights.SemiBold));
+                usageLine.Children.Add(CardView.BigNumber(t.Percent, 26));
                 box.Children.Add(usageLine);
-                // The window's name, then "high" or "near limit" as an amber chip under it: not squeezed beside the big
-                // number, where it wrapped onto a line of its own, indented.
-                var windowLine = new StackPanel();
-                if (t.WindowLabel != "") windowLine.Children.Add(CardView.MakeText(t.WindowLabel, 11.5, Palette.Secondary, FontWeights.Normal));
+                // The window's name, and "high" or "near limit" at the end of its line, so both tiles' bars stay level.
+                var windowLine = new DockPanel();
                 string warning = Palette.UsedWarning(t.Used);
                 if (warning != "")
                 {
-                    // Solid amber with dark text: a see-through tint was unreadable over the live blur.
-                    TextBlock word = CardView.MakeText(warning, 10.5, Palette.Amber, FontWeights.SemiBold);
-                    word.Foreground = Theme.Current.Brush(Color.FromRgb(0x1C, 0x1C, 0x1E));
-                    var chip = new Border
-                    {
-                        Child = word,
-                        Background = NotchView.Brush(Palette.Amber),
-                        CornerRadius = new CornerRadius(6),
-                        Padding = new Thickness(6, 0, 6, 1),
-                        Margin = new Thickness(0, 3, 0, 1),
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                    };
-                    windowLine.Children.Add(chip);
+                    TextBlock word = CardView.MakeText(warning, 11, Palette.Amber, FontWeights.SemiBold);
+                    word.Margin = new Thickness(6, 0, 0, 0);
+                    DockPanel.SetDock(word, Dock.Right);
+                    windowLine.Children.Add(word);
                 }
-                if (windowLine.Children.Count > 0) box.Children.Add(windowLine);
+                windowLine.Children.Add(CardView.MakeText(t.WindowLabel, 11.5, Palette.Secondary, FontWeights.Normal));
+                if (warning != "" || t.WindowLabel != "") box.Children.Add(windowLine);
                 if (t.ShowBar) box.Children.Add(CardView.Bar(t.Used, t.Color));
                 if (t.ResetText != "") box.Children.Add(CardView.MakeText(t.ResetText, 11.5, Palette.Secondary, FontWeights.Normal));
                 if (t.Freshness != "") box.Children.Add(CardView.Wrap(CardView.MakeText(t.Freshness, 10.5, Palette.Secondary, FontWeights.Normal)));
@@ -1829,6 +1854,7 @@ namespace Capsule
             Border join = PillButton("Join", delegate { if (JoinClicked != null) JoinClicked(url); });
             join.ToolTip = "Join on " + MeetingLink.Service(url);
             join.Margin = new Thickness(6, 1, 0, 1);
+            line.Margin = new Thickness(-6, 0, 0, 0);   // its highlight stops short of the button
             DockPanel.SetDock(join, Dock.Right);
             grid.Children.Add(join);
             grid.Children.Add(line);
@@ -2182,47 +2208,65 @@ namespace Capsule
         // The ring switches, Clipboard history, and the focus lengths, as config.json has them now.
         public void ShowRings(Config c)
         {
-            ringsBox.Children.Clear();
-            ringsBox.Children.Add(SettingsHeading("Rings"));
+            StackPanel rings = SettingsGroup(ringsBox, "Rings", true);
             string[] labels = { "Claude", "Codex", "Calendar", "Music", "Focus timer" };
             for (int i = 0; i < Config.RingNames.Length; i++)
             {
                 string name = Config.RingNames[i];
                 bool on = c.RingOn(name);
                 bool can = !on || c.CanTurnOff(name);
-                ringsBox.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
+                rings.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
             }
             bool renew = c.RenewClaudeSignIn;
-            ringsBox.Children.Insert(2, SwitchRow("Renew Claude sign-in in the background", renew, true, null,
+            rings.Children.Insert(1, SwitchRow("Renew Claude sign-in in the background", renew, true, null,
                 delegate { if (ClaudeRenewalToggled != null) ClaudeRenewalToggled(!renew); }));
-            capsuleBox.Children.Clear();
-            capsuleBox.Children.Add(SettingsHeading("The capsule"));
+            StackPanel capsule = SettingsGroup(capsuleBox, "The capsule", true);
             bool slimOn = c.SlimCapsule;
-            capsuleBox.Children.Add(SwitchRow("Slim capsule", slimOn, true, "A thin line on the screen edge until you point at it", delegate { if (SlimToggled != null) SlimToggled(!slimOn); }));
+            capsule.Children.Add(SwitchRow("Slim capsule", slimOn, true, "A thin line on the screen edge until you point at it", delegate { if (SlimToggled != null) SlimToggled(!slimOn); }));
             bool autostart = AutostartOn();
-            capsuleBox.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
+            capsule.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
             bool sounds = c.Sounds;
-            capsuleBox.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
+            capsule.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
             bool alerts = c.LimitAlerts;
-            capsuleBox.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
+            capsule.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
             bool finished = c.FinishedAlerts;
-            capsuleBox.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
+            capsule.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
             bool device = c.DeviceLight;
-            capsuleBox.Children.Add(SwitchRow("Show when the mic or camera is in use", device, true, "A ring while any app is using them, as Windows records it", delegate { if (OptionToggled != null) OptionToggled("device_light", !device); }));
+            capsule.Children.Add(SwitchRow("Show when the mic or camera is in use", device, true, "A ring while any app is using them, as Windows records it", delegate { if (OptionToggled != null) OptionToggled("device_light", !device); }));
             bool hide = c.HideFromCapture;
-            capsuleBox.Children.Add(SwitchRow("Hide from screen sharing", hide, true, "The panel, cards and news stay out of screen shares, recordings and screenshots", delegate { if (OptionToggled != null) OptionToggled("hide_from_capture", !hide); }));
+            capsule.Children.Add(SwitchRow("Hide from screen sharing", hide, true, "The panel, cards and news stay out of screen shares, recordings and screenshots", delegate { if (OptionToggled != null) OptionToggled("hide_from_capture", !hide); }));
             bool clip = c.ClipboardHistory;
-            capsuleBox.Children.Add(SwitchRow("Clipboard history", clip, true, "The last 25 copies, in memory only", delegate { if (ClipboardToggled != null) ClipboardToggled(!clip); }));
+            capsule.Children.Add(SwitchRow("Clipboard history", clip, true, "The last 25 copies, in memory only", delegate { if (ClipboardToggled != null) ClipboardToggled(!clip); }));
             if (c.RingOn("focus"))
             {
-                ringsBox.Children.Add(SettingsHeading("Focus lengths"));
-                ringsBox.Children.Add(StepperRow("Focus", c.FocusMinutes, 5, 5, Config.MaxFocusMinutes, "focus"));
-                ringsBox.Children.Add(StepperRow("Short break", c.ShortBreakMinutes, 1, 1, Config.MaxBreakMinutes, "short"));
-                ringsBox.Children.Add(StepperRow("Long break, after " + FocusTimer.RoundsPerSet, c.LongBreakMinutes, 5, 5, Config.MaxBreakMinutes, "long"));
+                StackPanel lengths = SettingsGroup(ringsBox, "Focus lengths", false);
+                lengths.Children.Add(StepperRow("Focus", c.FocusMinutes, 5, 5, Config.MaxFocusMinutes, "focus"));
+                lengths.Children.Add(StepperRow("Short break", c.ShortBreakMinutes, 1, 1, Config.MaxBreakMinutes, "short"));
+                lengths.Children.Add(StepperRow("Long break, after " + FocusTimer.RoundsPerSet, c.LongBreakMinutes, 5, 5, Config.MaxBreakMinutes, "long"));
                 bool quiet = c.FocusQuiet;
-                ringsBox.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
+                lengths.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
             }
             RaiseResized();
+        }
+
+        // A heading and its rows on one tile, like the panel's own tiles. first clears what the box showed before.
+        static StackPanel SettingsGroup(StackPanel box, string heading, bool first)
+        {
+            if (first) box.Children.Clear();
+            box.Children.Add(SettingsHeading(heading));
+            Theme theme = Theme.Current;
+            var rows = new StackPanel();
+            box.Children.Add(new Border
+            {
+                Child = rows,
+                Background = theme.Brush(theme.Tile),
+                BorderBrush = theme.Brush(theme.TileRim),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(-4, 0, -4, 6),
+            });
+            return rows;
         }
 
         static TextBlock SettingsHeading(string text)

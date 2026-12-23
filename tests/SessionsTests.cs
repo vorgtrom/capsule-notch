@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 namespace Capsule
 {
@@ -184,11 +185,17 @@ namespace Capsule
 
         static void ColoursAndCountsSessionRows()
         {
-            var sessions = new List<SessionStatus> { S("wait", States.Waiting, Now, Now, "", ""), S("done", States.Done, Now - Min, Now - Min, "p", "") };
+            var sessions = new List<SessionStatus> { S("wait", States.Waiting, Now, Now, "", ""), S("done", States.Done, Now - Min, Now - Min, "finished", ""), S("stop", States.Stopped, Now - Min, Now - Min, "p", "") };
             for (int i = 0; i < 5; i++) sessions.Add(S("w" + i, States.Working, Now - i * 1000, Now, "p", ""));
             CardModel m = CardModel.From(ClaudeReading(), sessions, true, Now, En);
             TestRunner.Eq(5, m.SessionRows.Count, "five rows at most");
-            TestRunner.Eq(2, m.MoreSessions, "the rest are counted");
+            TestRunner.Eq(2, m.MoreSessions, "the rest are counted, without the finished one");
+            CardModel quiet = CardModel.From(ClaudeReading(), sessions.GetRange(0, 3), true, Now, En);
+            TestRunner.Eq("Claude p", string.Join(" ", quiet.SessionRows.Select(x => x.Project)), "a finished session is left to the panel; one that hit an error stays");
+            Reading weekly = ClaudeReading();
+            weekly.Windows[1].Used = 90;
+            CardModel swapped = CardModel.From(weekly, null, true, Now, En);
+            TestRunner.Check(swapped.Rows[0].Label == "Weekly · all models" && swapped.Rows[0].Headline && !swapped.Rows[1].Headline && swapped.Rows[0].Used == weekly.DisplayWindow.Used, "the card leads with the limit the ring shows");
             TestRunner.Eq("Claude", m.SessionRows[0].Project, "a session without a project is called Claude");
             TestRunner.Eq("waiting · needs you", m.SessionRows[0].Status, "waiting without a reason");
             TestRunner.Eq(Palette.Amber, m.SessionRows[0].Color, "waiting rows are amber");

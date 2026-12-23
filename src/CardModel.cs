@@ -14,6 +14,7 @@ namespace Capsule
         public double Used;
         public string Pace = "";   // "At this pace: full at 4:10 PM", or ""
         public bool PaceWarn;       // full before the reset: amber
+        public bool Headline;       // the limit the ring shows: drawn large, above the others
     }
 
     public sealed class SessionRow
@@ -202,9 +203,11 @@ namespace Capsule
             m.Provider = r.Provider;
             m.Title = r.Provider == "codex" ? "Codex" : "Claude";
             m.Plan = r.Plan;
-            foreach (LimitWindow w in r.Windows)
+            LimitWindow headline = r.DisplayWindow;
+            foreach (LimitWindow w in r.Windows.OrderBy(x => x == headline ? 0 : 1))
             {
                 var row = new CardRow();
+                row.Headline = w == headline;
                 row.Label = w.Label;
                 row.ResetText = w.Note != "" ? w.Note : Format.ResetText(w.ResetsAtMs, now, culture);
                 row.Used = w.Used;
@@ -225,7 +228,8 @@ namespace Capsule
                 else
                 {
                     int more;
-                    m.SessionRows = SessionRow.ListFor(sessions ?? new List<SessionStatus>(), now, out more, use);
+                    // Only what is live or went wrong: the panel keeps the finished ones.
+                    m.SessionRows = SessionRow.ListFor((sessions ?? new List<SessionStatus>()).Where(s => s.State != States.Done && s.State != States.Idle), now, out more, use);
                     m.MoreSessions = more;
                 }
             }

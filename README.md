@@ -197,10 +197,11 @@ to pick one with the keyboard.
 
 ### Hover a ring
 
-- **Claude:** every limit and when it resets, with its pace (see [Pace](#pace)), then your live Claude Code sessions.
+- **Claude:** the limit its ring shows, large, with when it resets; your other limits, one line each; their pace (see
+  [Pace](#pace)); then your live Claude Code sessions. Finished ones are in the panel.
   Each is one row:
-  - a dot for its state: amber waiting on you, an open circle working, red stopped on an API error, grey done;
-  - the project, and on the right how long it has worked, how long ago it finished, or "waiting";
+  - a dot for its state: amber waiting on you, an open circle working, red stopped on an API error;
+  - the project, and on the right how long it has worked, or "waiting";
   - one line of what it needs or did last ("Needs permission: Bash", "Edited middleware.ts"), or why it stopped
     ("Hit a rate limit", "The API is overloaded or down");
   - a thin bar for how full its context window is, amber from 80%, measured against the model's window (200K, or 1M
@@ -214,8 +215,8 @@ to pick one with the keyboard.
     opens in the Claude app too, which brings it in as one of its own.
   - The cache time is an estimate, counted from the latest reply: an hour on a Claude plan, 5 minutes with an API key.
     Claude doesn't publish the exact expiry.
-- **Codex** shows your limits and chats. You'll see active chats, chats waiting for an answer and those that finished
-  or were cancelled in the last 10 minutes. Each row shows the project and model. Once the chat records a token count,
+- **Codex** shows your limits and chats. You'll see active chats and chats waiting for an answer, or the latest
+  one when none is running. Each row shows the project and model. Once the chat records a token count,
   it also shows how full the context window is ("GPT-5 Codex · ctx 34%"), amber from 80%.
 - **The panel's Claude and Codex tiles** show the same limit as "73% used", the window's name, when it resets, where
   the numbers came from and how old they are. Old Codex log snapshots, and cached numbers after a failed check, dim

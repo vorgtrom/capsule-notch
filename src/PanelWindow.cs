@@ -3,20 +3,22 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Vec2 = System.Numerics.Vector2;
 
 namespace Capsule
 {
     // The full panel (spec §2), beside the capsule on the screen side. Unlike the capsule it takes keyboard focus, so
-    // the Ideas box can be typed in. It slides and fades in and out over 150 ms; Esc or clicking elsewhere closes it.
+    // the Ideas box can be typed in. It grows out of the capsule and shrinks back into it; Esc or clicking elsewhere closes it.
     public sealed class PanelWindow : Window
     {
-        public const int MotionMs = 150;
-        const double SlideDips = 12;
+        public const int OpenMs = 200, CloseMs = 150;
+        const double StartScale = 0.2;   // its size where it grows from and shrinks into
+        const int DragGapMs = 150;
 
         readonly PanelView view;
-        readonly TranslateTransform slide = new TranslateTransform();
+        readonly ScaleTransform zoom = new ScaleTransform();
+        readonly TranslateTransform shift = new TranslateTransform();
         readonly DispatcherTimer hideLater;
         readonly DispatcherTimer fileDragLeave;
         GlassLayer glass;   // the live blur below the panel; null when the theme is solid
@@ -41,7 +43,7 @@ namespace Capsule
             Title = "Capsule";
             view.HorizontalAlignment = HorizontalAlignment.Left;
             view.VerticalAlignment = VerticalAlignment.Top;
-            view.RenderTransform = slide;
+            view.RenderTransform = CardMotion.ContentTransform(zoom, shift);
             view.Resized += delegate
             {
                 if (!IsOpen) return;
@@ -56,7 +58,7 @@ namespace Capsule
             PreviewDragOver += OnFileDragOver;
             PreviewDragLeave += delegate { FileDragLeft(); };
             PreviewDrop += OnFileDrop;
-            fileDragLeave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionMs) };
+            fileDragLeave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(DragGapMs) };
             fileDragLeave.Tick += delegate
             {
                 POINT cursor;
@@ -113,7 +115,7 @@ namespace Capsule
                 glass.Show();
                 Native.KeepPairOnTop(hwnd, glass.Handle);
             };
-            hideLater = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionMs) };
+            hideLater = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(CloseMs) };
             hideLater.Tick += delegate
             {
                 hideLater.Stop();
@@ -129,7 +131,24 @@ namespace Capsule
         public bool IsOpen { get { return IsVisible && !closing; } }
         public bool OpenedByShortcut { get; private set; }   // the last open came from the global shortcut
         IntPtr GlassHandle { get { return glass != null ? glass.Handle : IntPtr.Zero; } }
-        double Away { get { return top ? 0 : leftEdge ? -SlideDips : SlideDips; } }   // on top it only fades   // where the panel slides in from and out to: toward the capsule
+        // Where the panel grows from and shrinks to, in window pixels: the middle of the capsule's inner edge, or the
+        // panel's nearest point to it when it opened higher or lower. Outside the window, its edge would be cut off.
+        Point AnchorPx
+        {
+            get
+            {
+                int margin = (int)Math.Round(PanelView.ShadowMargin * monitor.Scale);
+                return Within(CardMotion.AnchorPx(Layout.Inflate(body, margin), capsule, leftEdge, top), margin, body.Width, body.Height, top);
+            }
+        }
+
+        // The anchor kept beside a width x height panel that sits `margin` inside its window.
+        internal static Point Within(Point anchor, int margin, int width, int height, bool top)
+        {
+            if (top) anchor.X = Math.Max(margin, Math.Min(margin + width, anchor.X));
+            else anchor.Y = Math.Max(margin, Math.Min(margin + height, anchor.Y));
+            return anchor;
+        }
 
         // Live blur below the panel on or off. False when it was asked for but couldn't be made.
         public bool SetGlass(bool on)
@@ -147,9 +166,9 @@ namespace Capsule
                         glass = null;
                         return false;
                     }
+                    PoseGlass();
                     glass.Show();
                 }
-                else glass.Rest(0f);   // hidden like the panel, so even its first fade-in has a start to run from
             }
             if (!on && glass != null)
             {
@@ -184,7 +203,8 @@ namespace Capsule
             Place();
             if (appearing)
             {
-                Rest();   // faded out and slid toward the capsule: where the fade-in starts
+                PoseAt(0, StartScale, new Vector());   // small and transparent at the capsule, to grow from there
+                view.FadePages(0, 0, false);
                 ShowActivated = !forFileDrag;
                 try { Show(); }
                 finally { ShowActivated = true; }
@@ -327,34 +347,54 @@ namespace Capsule
                 shape.Transform = new TranslateTransform(PanelView.ShadowMargin, PanelView.ShadowMargin);
                 glass.SetShape(shape, scale, r.Width, r.Height);
             }
+            // Resized while it grows (a file dragged in shows the shelf alone): it carries on from its new place at once.
+            // Gliding there from the old one would take it past its window's edge, which cuts it off.
+            if (IsOpen && zoom.ScaleX < 1 && Moved(CardMotion.ToView(AnchorPx, scale, PanelView.ShadowMargin)))
+            {
+                PoseAt(view.Opacity, zoom.ScaleX, new Vector());
+                Animate(true);
+            }
         }
 
-        // Faded out and slid toward the capsule, any running animation dropped: where a fade-in from hidden starts.
-        void Rest()
+        // Content and blur in a pose at once, scaled about the capsule's inner edge (as HoverCard.PoseAt).
+        void PoseAt(double opacity, double size, Vector offset)
         {
-            slide.BeginAnimation(TranslateTransform.XProperty, null);
-            slide.X = Away;
-            view.BeginAnimation(UIElement.OpacityProperty, null);
-            view.Opacity = 0;
-            if (glass != null) glass.Rest((float)(Away * monitor.Scale));
+            CardMotion.Pose(view, zoom, shift, opacity, size, CardMotion.ToView(AnchorPx, monitor.Scale, PanelView.ShadowMargin), offset);
+            PoseGlass();
         }
 
-        // In: from a little toward the capsule, fading up. Out: the reverse. Both only say where to end up, so each runs
-        // from wherever the panel is at that moment: turning round halfway (a second click) never jumps. The blur has the
-        // same ease-out, so it stays in step with the content.
+        // The blur where the content is now.
+        void PoseGlass()
+        {
+            if (glass == null || monitor == null) return;
+            double scale = monitor.Scale;
+            glass.Pose((float)view.Opacity, (float)zoom.ScaleX, new Vec2((float)((zoom.CenterX + PanelView.ShadowMargin) * scale), (float)((zoom.CenterY + PanelView.ShadowMargin) * scale)),
+                new Vec2((float)(shift.X * scale), (float)(shift.Y * scale)));
+        }
+
+        bool Moved(Point centre) { return Math.Abs(zoom.CenterX - centre.X) > 0.01 || Math.Abs(zoom.CenterY - centre.Y) > 0.01; }
+
+        // Grows out of the capsule, or shrinks back into it. It only says where to end up, so a second click halfway
+        // turns it round from where it is. At once while Windows' Animation effects are off.
         void Animate(bool appear)
         {
-            double away = Away;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            var move = new DoubleAnimation(appear ? 0 : away, TimeSpan.FromMilliseconds(MotionMs));
-            move.EasingFunction = ease;
-            Timeline.SetDesiredFrameRate(move, CardMotion.MotionFps);
-            slide.BeginAnimation(TranslateTransform.XProperty, move);
-            var fade = new DoubleAnimation(appear ? 1 : 0, TimeSpan.FromMilliseconds(MotionMs));
-            fade.EasingFunction = ease;
-            Timeline.SetDesiredFrameRate(fade, CardMotion.MotionFps);
-            view.BeginAnimation(UIElement.OpacityProperty, fade);
-            if (glass != null) glass.Animate(appear, (float)(away * monitor.Scale), MotionMs);
+            if (monitor == null) return;   // never opened: nothing to move
+            Point centre = CardMotion.ToView(AnchorPx, monitor.Scale, PanelView.ShadowMargin);
+            if (Moved(centre))
+                PoseAt(view.Opacity, zoom.ScaleX, CardMotion.Reanchor(new Point(zoom.CenterX, zoom.CenterY), centre, zoom.ScaleX, new Vector(shift.X, shift.Y)));
+            int ms = CardMotion.Duration(appear ? OpenMs : CloseMs, SystemParameters.ClientAreaAnimation);
+            double size = appear ? 1 : StartScale;
+            if (ms <= 0) PoseAt(appear ? 1 : 0, size, new Vector());
+            else
+            {
+                CardMotion.MoveContent(view, zoom, shift, appear ? 1 : 0, size, ms);
+                if (glass != null)
+                {
+                    glass.Animate(appear, 0f, ms);
+                    glass.AnimateScale((float)size, ms);
+                }
+            }
+            view.FadePages(appear ? 1 : 0, ms, appear);
         }
     }
 }

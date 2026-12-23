@@ -39,7 +39,9 @@ namespace Capsule
         public const double Ring = 40, RingStroke = 4, LogoSize = 18, TextSize = 13, SpinnerStroke = 2;
         public const int AnimationFps = 30;   // WPF defaults to 60; the slow spin and pulse look the same at half the CPU
 
-        public const double SlimWidth = 6;   // the slim capsule: a line this wide along the screen edge
+        public const double SlimWidth = 6, SlimLength = 48;   // the slim capsule: a short line on the screen edge
+        public const int StretchMs = 200;
+        readonly System.Windows.Shapes.Rectangle edgeStrip = new System.Windows.Shapes.Rectangle { Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Visibility = Visibility.Collapsed };
         readonly GlassSurface glass = new GlassSurface();
         readonly Canvas cellLayer = new Canvas();   // the rings, faded out while the capsule is slim
         readonly List<CellVisual> cells = new List<CellVisual>();
@@ -53,6 +55,7 @@ namespace Capsule
 
         public NotchView()
         {
+            Children.Add(edgeStrip);
             Children.Add(glass);
             Children.Add(cellLayer);
         }
@@ -60,47 +63,73 @@ namespace Capsule
         public bool Slim { get { return slim; } }
         internal UIElementCollection CellParts { get { return cellLayer.Children; } }   // the rings' shapes and text, for tests
 
-        // The shape drawn now: the pill, or the slim line.
-        public Geometry Shape { get { return top ? TopShape(cells.Count, true) : slim ? SlimGeometry(cells.Count, leftEdge) : PillGeometry(cells.Count, leftEdge); } }
-        Geometry Rim { get { return top ? TopShape(cells.Count, false) : slim ? SlimGeometry(cells.Count, leftEdge) : RimGeometry(cells.Count, leftEdge); } }
+        // How far the capsule is open: 0 the slim line, 1 full, and between them while it stretches from one to the other.
+        static readonly DependencyProperty OpennessProperty = DependencyProperty.Register("Openness", typeof(double), typeof(NotchView),
+            new PropertyMetadata(1.0, delegate(DependencyObject d, DependencyPropertyChangedEventArgs e) { ((NotchView)d).Redraw(); }));
+        internal double Openness { get { return (double)GetValue(OpennessProperty); } set { SetValue(OpennessProperty, value); } }
+        public event Action ShapeChanged;   // each frame of the stretch: the blur is cut to the new shape
 
-        // Along the top: the side capsule's outline turned a quarter, so the screen edge is y = 0 and the shoulders meet it
-        // left and right; or, slim, a line under the screen's top edge.
-        Geometry TopShape(int count, bool closed)
+        // The shape drawn now.
+        public Geometry Shape { get { return Stretched(true); } }
+
+        // The pill, `Openness` of the way from the slim line: its width, length, corners and shoulders all grow together,
+        // about the middle. The side on the screen edge stays on it. closed: the whole outline, or the rim's open one.
+        Geometry Stretched(bool closed)
         {
-            double length = TopLength(count);
-            if (slim)
-            {
-                var line = new RectangleGeometry(new Rect(Shoulder, 0, length, SlimWidth), SlimWidth / 2, SlimWidth / 2);
-                line.Freeze();
-                return line;
-            }
-            Geometry g = Outline(TopHeight, length, false, closed).Clone();
-            g.Transform = new MatrixTransform(0, -1, 1, 0, 0, TopHeight);   // (x, y) -> (y, TopHeight - x)
+            double t = Math.Max(0, Math.Min(1, Openness));
+            double full = top ? TopHeight : PillWidth;
+            double body = top ? TopLength(cells.Count) : Math.Max(cells.Count, 1) * CellHeight + 2 * Pad;
+            double w = Mix(SlimWidth, full, t), h = Mix(SlimLength, body, t), s = Shoulder * t, r = Mix(SlimWidth / 2, Corner, t);
+            double along = (body - h) / 2 + Shoulder - s;
+            Geometry g = Outline(w, h, s, r, closed, top || t < 1 ? double.NaN : join);
+            g.Transform = new MatrixTransform(top ? new Matrix(0, -1, 1, 0, along, w)   // the screen edge is y = 0
+                : leftEdge ? new Matrix(-1, 0, 0, 1, w, along) : new Matrix(1, 0, 0, 1, full - w, along));
             g.Freeze();
             return g;
         }
 
-        // Slim or full: the rings fade, and the glass takes the other shape. The window keeps its size, so the pointer
-        // finds the full capsule where the line was. True when it changed.
+        internal Geometry Rim { get { return Stretched(false); } }
+        double join = double.NaN;
+        // The hover card's neck meets the capsule y DIPs down: its rim is left open there (NaN: nowhere).
+        public void SetJoin(double y)
+        {
+            if (y.Equals(join)) return;
+            join = y;
+            glass.Apply(Shape, Stretched(false), 0);
+        }
+
+        static double Mix(double from, double to, double t) { return from + (to - from) * t; }
+
+        void Redraw()
+        {
+            double t = Openness;
+            Geometry shape = Shape;
+            glass.Apply(shape, Stretched(false), 0);
+            cellLayer.Opacity = Math.Max(0, (t - 0.4) / 0.6);   // the shape first, then the rings
+            cellLayer.Clip = t < 1 ? shape : null;
+            // The line is short, but the pointer finds the capsule along the whole edge it opens to: all but invisible.
+            edgeStrip.Visibility = t < 1 ? Visibility.Visible : Visibility.Collapsed;
+            edgeStrip.Width = top ? TopLength(cells.Count) : SlimWidth;
+            edgeStrip.Height = top ? SlimWidth : ViewSize.Height - 2 * Shoulder;
+            SetLeft(edgeStrip, top ? Shoulder : leftEdge ? 0 : PillWidth - SlimWidth);
+            SetTop(edgeStrip, top ? 0 : Shoulder);
+            if (ShapeChanged != null) ShapeChanged();
+        }
+
+        // Slim or full: the capsule stretches between the two, from wherever it is. The window keeps its size, so the
+        // pointer finds the full capsule where the line was. True when it changed.
         public bool SetSlim(bool value)
         {
             if (value == slim) return false;
             slim = value;
-            glass.Apply(Shape, Rim, 0);
-            int ms = CardMotion.Duration(150, Animate && SystemParameters.ClientAreaAnimation);
-            cellLayer.BeginAnimation(OpacityProperty, ms == 0 ? null : new System.Windows.Media.Animation.DoubleAnimation(slim ? 0 : 1, TimeSpan.FromMilliseconds(ms)));
-            if (ms == 0) cellLayer.Opacity = slim ? 0 : 1;
+            int ms = CardMotion.Duration(value ? CardMotion.CloseMs : StretchMs, Animate && SystemParameters.ClientAreaAnimation);
+            if (ms > 0) BeginAnimation(OpennessProperty, CardMotion.Motion(value ? 0 : 1, ms));
+            else
+            {
+                BeginAnimation(OpennessProperty, null);
+                Openness = value ? 0 : 1;
+            }
             return true;
-        }
-
-        // The slim capsule: a rounded line along the screen edge, as tall as the pill's body.
-        public static Geometry SlimGeometry(int count, bool left)
-        {
-            double h = Math.Max(count, 1) * CellHeight + 2 * Pad;
-            var g = new RectangleGeometry(new Rect(left ? 0 : PillWidth - SlimWidth, Shoulder, SlimWidth, h), SlimWidth / 2, SlimWidth / 2);
-            g.Freeze();
-            return g;
         }
 
         public static double HeightFor(int count) { return Math.Max(count, 1) * CellHeight + 2 * Pad + 2 * Shoulder; }
@@ -155,7 +184,7 @@ namespace Capsule
                 for (int i = 0; i < models.Count; i++) cells.Add(new CellVisual(this, i));
                 Width = ViewSize.Width;
                 Height = ViewSize.Height;
-                glass.Apply(Shape, Rim, 0);
+                Redraw();
             }
             for (int i = 0; i < models.Count; i++) cells[i].Apply(models[i], Animate);
         }
@@ -188,15 +217,18 @@ namespace Capsule
 
         // The pill for the right edge: a body rounded on the screen side, with concave "shoulders" that meet the
         // screen edge (x = PillWidth) smoothly above and below it. Mirrored for the left edge.
-        public static Geometry PillGeometry(int count, bool left) { return Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, left, true); }
-
-        // The pill's outline without the side that lies on the screen edge: where its rim is drawn.
-        public static Geometry RimGeometry(int count, bool left) { return Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, left, false); }
-
-        // The capsule against a right screen edge (x = w), its body h long between the two shoulders; mirrored for the left.
-        static Geometry Outline(double w, double h, bool left, bool closed)
+        public static Geometry PillGeometry(int count, bool left)
         {
-            double s = Shoulder, r = Corner;
+            Geometry g = Outline(PillWidth, Math.Max(count, 1) * CellHeight + 2 * Pad, Shoulder, Corner, true, double.NaN);
+            if (left) g.Transform = new ScaleTransform(-1, 1, PillWidth / 2, 0);
+            g.Freeze();
+            return g;
+        }
+
+        // The capsule against a right screen edge (x = w), its body h long between two shoulders of radius s, its corners r. The rim's
+        // open line also skips the hover card's neck, at join.
+        static Geometry Outline(double w, double h, double s, double r, bool closed, double join)
+        {
             var g = new StreamGeometry();
             using (StreamGeometryContext ctx = g.Open())
             {
@@ -204,13 +236,17 @@ namespace Capsule
                 ctx.ArcTo(new Point(w - s, s), new Size(s, s), 0, false, SweepDirection.Clockwise, true, false);
                 ctx.LineTo(new Point(r, s), true, false);
                 ctx.ArcTo(new Point(0, s + r), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, false);
+                double half = CardView.PointerHeight / 2;
+                if (!closed && join - half >= s + r && join + half <= s + h - r)
+                {
+                    ctx.LineTo(new Point(0, join - half), true, false);
+                    ctx.LineTo(new Point(0, join + half), false, false);
+                }
                 ctx.LineTo(new Point(0, s + h - r), true, false);
                 ctx.ArcTo(new Point(r, s + h), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, false);
                 ctx.LineTo(new Point(w - s, s + h), true, false);
                 ctx.ArcTo(new Point(w, h + 2 * s), new Size(s, s), 0, false, SweepDirection.Clockwise, true, false);
             }
-            if (left) g.Transform = new ScaleTransform(-1, 1, w / 2, 0);
-            g.Freeze();
             return g;
         }
 
