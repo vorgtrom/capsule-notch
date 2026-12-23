@@ -712,6 +712,25 @@ namespace Capsule
             }
         }
 
+        // The pages' own fade, over the panel's: they lag behind the shape as it grows, so it opens first and fills after.
+        // No start is set, so a panel turned round halfway doesn't jump.
+        internal void FadePages(double to, int ms, bool late)
+        {
+            foreach (UIElement page in Children)
+            {
+                if (page == glass) continue;
+                page.BeginAnimation(OpacityProperty, null);
+                if (ms <= 0)
+                {
+                    page.Opacity = to;
+                    continue;
+                }
+                var fade = CardMotion.Motion(to, ms);
+                if (late) fade.EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                page.BeginAnimation(OpacityProperty, fade);
+            }
+        }
+
         // Measures the shown page and fits the glass to it.
         public void Relayout()
         {
