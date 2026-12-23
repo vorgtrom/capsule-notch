@@ -308,7 +308,7 @@ namespace Capsule
             string warning = Palette.UsedWarning(row.Used);
             if (warning != "")
             {
-                TextBlock note = MakeText(warning, 12, Palette.Text, FontWeights.SemiBold);
+                TextBlock note = MakeText(warning, 12, Palette.Amber, FontWeights.SemiBold);
                 note.VerticalAlignment = VerticalAlignment.Bottom;
                 note.Margin = new Thickness(8, 0, 0, 5);
                 DockPanel.SetDock(note, Dock.Right);
@@ -342,7 +342,7 @@ namespace Capsule
             bar.Margin = new Thickness(0, 4, 0, 2);
             box.Children.Add(bar);
             string warning = Palette.UsedWarning(row.Used);
-            if (warning != "") box.Children.Add(MakeText(char.ToUpperInvariant(warning[0]) + warning.Substring(1), 11.5, Palette.Text, FontWeights.SemiBold));
+            if (warning != "") box.Children.Add(MakeText(char.ToUpperInvariant(warning[0]) + warning.Substring(1), 11, Palette.Amber, FontWeights.SemiBold));
             AddPace(box, row);
             return box;
         }

@@ -1795,28 +1795,18 @@ namespace Capsule
                 var usageLine = new WrapPanel { Margin = new Thickness(0, 2, 0, 0), Opacity = t.Dimmed ? 0.45 : 1 };
                 usageLine.Children.Add(CardView.BigNumber(t.Percent, 26));
                 box.Children.Add(usageLine);
-                // The window's name, then "high" or "near limit" as an amber chip under it: not squeezed beside the big
-                // number, where it wrapped onto a line of its own, indented.
-                var windowLine = new StackPanel();
-                if (t.WindowLabel != "") windowLine.Children.Add(CardView.MakeText(t.WindowLabel, 11.5, Palette.Secondary, FontWeights.Normal));
+                // The window's name, and "high" or "near limit" at the end of its line, so both tiles' bars stay level.
+                var windowLine = new DockPanel();
                 string warning = Palette.UsedWarning(t.Used);
                 if (warning != "")
                 {
-                    // Solid amber with dark text: a see-through tint was unreadable over the live blur.
-                    TextBlock word = CardView.MakeText(warning, 10.5, Palette.Amber, FontWeights.SemiBold);
-                    word.Foreground = Theme.Current.Brush(Color.FromRgb(0x1C, 0x1C, 0x1E));
-                    var chip = new Border
-                    {
-                        Child = word,
-                        Background = NotchView.Brush(Palette.Amber),
-                        CornerRadius = new CornerRadius(6),
-                        Padding = new Thickness(6, 0, 6, 1),
-                        Margin = new Thickness(0, 3, 0, 1),
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                    };
-                    windowLine.Children.Add(chip);
+                    TextBlock word = CardView.MakeText(warning, 11, Palette.Amber, FontWeights.SemiBold);
+                    word.Margin = new Thickness(6, 0, 0, 0);
+                    DockPanel.SetDock(word, Dock.Right);
+                    windowLine.Children.Add(word);
                 }
-                if (windowLine.Children.Count > 0) box.Children.Add(windowLine);
+                windowLine.Children.Add(CardView.MakeText(t.WindowLabel, 11.5, Palette.Secondary, FontWeights.Normal));
+                if (warning != "" || t.WindowLabel != "") box.Children.Add(windowLine);
                 if (t.ShowBar) box.Children.Add(CardView.Bar(t.Used, t.Color));
                 if (t.ResetText != "") box.Children.Add(CardView.MakeText(t.ResetText, 11.5, Palette.Secondary, FontWeights.Normal));
                 if (t.Freshness != "") box.Children.Add(CardView.Wrap(CardView.MakeText(t.Freshness, 10.5, Palette.Secondary, FontWeights.Normal)));
