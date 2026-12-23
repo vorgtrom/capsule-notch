@@ -696,7 +696,7 @@ Windows app package, and Windows would redirect AppData writes from there to a p
   The bucket gets each release within a few hours.
 - **winget:** `winget upgrade vorgtrom.Capsule`.
 - **Downloaded:** once a day Capsule checks for a newer release. When there is one, a balloon says so and the menu's
-  first item reads **Capsule v1.15.0 is available…**; choose it for the release page. Quit Capsule, unzip the new zip
+  first item reads **Capsule v1.16.0 is available…**; choose it for the release page. Quit Capsule, unzip the new zip
   over the same folder, and start `Capsule.exe`. To stop the check, untick **Check for updates**.
 - **Built from source:**
   1. `git checkout main`, then `git pull`. (To try a change that isn't merged yet: `git fetch origin`, then
