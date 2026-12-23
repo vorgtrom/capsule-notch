@@ -403,6 +403,7 @@ namespace Capsule
             askField.BorderThickness = new Thickness(1);
             askField.BorderBrush = theme.Brush(theme.TileRim);
             foreach (Border box in new[] { ideaField, askField, (Border)secretBox.Parent, (Border)linkBox.Parent, shortcutBox, captureShortcutBox, (Border)clientIdBox.Parent, (Border)clientSecretBox.Parent, (Border)calendarLinkBox.Parent, (Border)githubRepoBox.Parent }) box.Background = NotchView.Brush(Palette.Track);
+            askField.Background = theme.Brush(theme.Tile);   // like the tiles above and below it, not a grey bar between them
             foreach (Control box in new Control[] { ideaBox, askBox, secretBox, linkBox, clientIdBox, clientSecretBox, calendarLinkBox, githubRepoBox }) box.Foreground = NotchView.Brush(Palette.Text);
             githubRepoBox.CaretBrush = NotchView.Brush(Palette.Text);
             StyleAction(githubSave);
