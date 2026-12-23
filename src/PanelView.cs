@@ -1361,7 +1361,7 @@ namespace Capsule
                 : higgsfieldSignedIn
                     ? PillButton("Sign out", delegate { if (HiggsfieldSignOutClicked != null) HiggsfieldSignOutClicked(); })
                     : PillButton("Sign in to Higgsfield", delegate { if (HiggsfieldSignInClicked != null) HiggsfieldSignInClicked(); });
-            higgsfieldResult.Text = higgsfieldStatus != "" ? higgsfieldStatus : higgsfieldSignedIn ? "Signed in. The Higgsfield tile is on the Home tab." : "";
+            higgsfieldResult.Text = higgsfieldStatus != "" ? higgsfieldStatus : higgsfieldSignedIn ? "Signed in. Its switch is under Rings, on the General page." : "";
             higgsfieldResult.Visibility = higgsfieldResult.Text != "" ? Visibility.Visible : Visibility.Collapsed;
             SetConnectionStatus("higgsfield", higgsfieldSignedIn ? "Connected" : "");
             RaiseResized();
@@ -2201,13 +2201,13 @@ namespace Capsule
         public void ShowRings(Config c)
         {
             StackPanel rings = SettingsGroup(ringsBox, "Rings", true);
-            string[] labels = { "Claude", "Codex", "Calendar", "Music", "Focus timer" };
+            string[] labels = { "Claude", "Codex", "Higgsfield", "Calendar", "Music", "Focus timer" };
             for (int i = 0; i < Config.RingNames.Length; i++)
             {
                 string name = Config.RingNames[i];
                 bool on = c.RingOn(name);
                 bool can = !on || c.CanTurnOff(name);
-                rings.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
+                rings.Children.Add(SwitchRow(labels[i], on, can, !can ? "One ring stays on" : name == "higgsfield" ? "Shows once you sign in under Connections" : null, delegate { if (RingToggled != null) RingToggled(name, !on); }));
             }
             bool renew = c.RenewClaudeSignIn;
             rings.Children.Insert(1, SwitchRow("Renew Claude sign-in in the background", renew, true, null,

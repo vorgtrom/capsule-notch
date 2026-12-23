@@ -41,7 +41,7 @@ namespace Capsule
         public bool FocusQuiet = true;         // Capsule's own sounds and alerts wait for the break while you focus
         public int FocusMinutes = 25, ShortBreakMinutes = 5, LongBreakMinutes = 15;
 
-        public static readonly string[] RingNames = { "claude", "codex", "calendar", "music", "focus" };
+        public static readonly string[] RingNames = { "claude", "codex", "higgsfield", "calendar", "music", "focus" };
         public const int MaxFocusMinutes = 120, MaxBreakMinutes = 60;
 
         public bool RingOn(string name)
@@ -50,10 +50,11 @@ namespace Capsule
             return !Rings.TryGetValue(name, out on) || on;
         }
 
-        // A ring may go off only while another one stays on, so the capsule always has something it can show.
+        // A ring may go off only while another one stays on, so the capsule always has something it can show. Higgsfield's
+        // doesn't count: it shows only after a sign-in.
         public bool CanTurnOff(string name)
         {
-            foreach (string other in RingNames) if (other != name && RingOn(other)) return true;
+            foreach (string other in RingNames) if (other != name && other != "higgsfield" && RingOn(other)) return true;
             return false;
         }
 

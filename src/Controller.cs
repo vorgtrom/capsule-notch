@@ -521,12 +521,14 @@ namespace Capsule
             return sessions.HooksConnected && config.RingOn("claude") ? sessions.All : new List<SessionStatus>();
         }
 
+        bool HiggsfieldShown { get { return higgsfieldOn && config.RingOn("higgsfield"); } }
+
         // A module whose ring is off does no work: no checks, no reads.
         bool ModuleOn(IModule m)
         {
             if (m == claude) return config.RingOn("claude");
             if (m == codex) return config.RingOn("codex");
-            if (m == higgsfield) return higgsfieldOn;   // no sign-in, no checks
+            if (m == higgsfield) return HiggsfieldShown;   // no sign-in, no checks
             if (m == calendar) return config.RingOn("calendar");
             if (m == music) return config.RingOn("music");
             if (m == history) return config.RingOn("claude") || config.RingOn("codex");   // the Usage page opens from their tiles
@@ -839,7 +841,7 @@ namespace Capsule
             if (config.RingOn("codex") && (codex.Current.Status != "none" || codexPrompts.Count > 0)) shown.Add(codex);
             string codexActivityNow = codexPrompts.Count > 0 ? States.Waiting : codexWorking ? States.Working : null;
             List<CellModel> cells = shown.Select(m => m.Cell(m == codex ? codexActivityNow : activity, now)).ToList();
-            if (higgsfieldOn && higgsfield.Current.Status != "none") cells.Add(higgsfield.Cell(null, now));   // after Claude and Codex; no card of its own
+            if (HiggsfieldShown && higgsfield.Current.Status != "none") cells.Add(higgsfield.Cell(null, now));   // after Claude and Codex; no card of its own
             calendarCell = -1;
             if (config.RingOn("calendar") && calendar.Connected)   // under Claude and Codex, while there is a link or a sign-in (calendar spec §2)
             {
@@ -943,7 +945,7 @@ namespace Capsule
                 PanelHome = config.PanelHome,
                 Claude = config.RingOn("claude") ? claude.Tile(now, CultureInfo.CurrentCulture) : null,
                 Codex = config.RingOn("codex") ? codex.Tile(now, CultureInfo.CurrentCulture) : null,
-                Higgsfield = higgsfieldOn ? higgsfield.Tile(now, CultureInfo.CurrentCulture) : null,
+                Higgsfield = HiggsfieldShown ? higgsfield.Tile(now, CultureInfo.CurrentCulture) : null,
                 Sessions = PanelSessions(now),
                 Calendar = config.RingOn("calendar") ? calendar.Tile(now, CultureInfo.CurrentCulture) : null,
                 Weather = weather.Tile(now),
@@ -1010,6 +1012,9 @@ namespace Capsule
                         codexWorking = false;
                         codexPrompts.ReleaseAll();
                     }
+                    break;
+                case "higgsfield":
+                    if (on && higgsfieldOn) higgsfield.Refresh();
                     break;
                 case "calendar":
                     if (on) calendar.Refresh();

@@ -148,7 +148,7 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
   ("Off", your city, "Connected"). Click one to set it up.
 - **Keys:** the shortcuts for the panel and Ideas, Capture, and Mute microphone.
 
-- **Your rings.** A switch each for Claude, Codex, Calendar, Music and Focus. A ring that's off leaves the capsule and
+- **Your rings.** A switch each for Claude, Codex, Higgsfield, Calendar, Music and Focus. A ring that's off leaves the capsule and
   the panel, and Capsule stops its work: no checks, alerts or sounds for it. A request that ring would hold goes
   straight to the Claude or Codex app. One ring always stays on.
 - **Open panel with** picks the tab the panel opens on: Home, Calendar, Weather or Clipboard. While a request waits
