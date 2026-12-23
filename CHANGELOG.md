@@ -9,6 +9,19 @@ download for each one. A release takes its notes from its section here.
   Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
   While Google reviews the app, its sign-in page warns that the app isn't verified yet.
 
+## v1.16.0
+
+- **Everything grows out of the capsule.** The slim capsule is a shorter line that stretches open. The panel grows out of
+  the capsule and shrinks back into it. On the left and right edges, a curved neck joins the card to the capsule and
+  slides along it from ring to ring.
+- **A clearer card.** The limit closest to running out is in large type, and the others take one line each. Finished
+  sessions are left out; the panel still lists them.
+- **Tidier screens.** Settings and the welcome window group their rows on tiles, the Usage page leads with its total, and
+  the Music tile fades in the artwork's own colour.
+- **Easier to read.** "Near limit" is now clear in light mode, your chosen answer to a question is outlined, and **Next**
+  and **Send** stand out.
+- **Fixed:** the blur no longer shows as a faint larger box ahead of a card or the panel as it opens.
+
 ## v1.15.0
 
 - **A welcome on first run.** It shows how to use the capsule, and connects Claude Code and Codex, opens Settings or turns
