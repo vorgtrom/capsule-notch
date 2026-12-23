@@ -193,7 +193,7 @@ namespace Capsule
             }
             content.Children.Add(title);
 
-            foreach (CardRow row in m.Rows) content.Children.Add(Row(row));
+            foreach (CardRow row in m.Rows) content.Children.Add(row.Headline ? HeadlineRow(row) : Row(row));
 
             if (m.SessionRows != null)
             {
@@ -206,8 +206,8 @@ namespace Capsule
                 if (m.MoreSessions > 0) content.Children.Add(MakeText("+" + m.MoreSessions + " more", 12, Palette.Secondary, FontWeights.Normal));
             }
 
-            TextBlock footer = Wrap(MakeText(m.Footer, 11.5, Palette.Secondary, FontWeights.Normal));
-            footer.Margin = new Thickness(0, 10, 0, 0);
+            TextBlock footer = Wrap(MakeText(m.Footer, 11, Palette.Secondary, FontWeights.Normal));
+            footer.Margin = new Thickness(0, 8, 0, 0);
             content.Children.Add(footer);
         }
 
@@ -282,22 +282,59 @@ namespace Capsule
             };
         }
 
-        static UIElement Row(CardRow row)
+        // The limit the ring shows, large: the one answer most looks at the card are for.
+        static UIElement HeadlineRow(CardRow row)
         {
-            var box = new StackPanel { Margin = new Thickness(0, 2, 0, 10) };
+            var box = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             var top = new DockPanel();
-            TextBlock reset = MakeText(row.ResetText, 12, Palette.Secondary, FontWeights.Normal);
-            reset.Margin = new Thickness(8, 0, 0, 0);   // keeps a trimmed label off the reset text
-            DockPanel.SetDock(reset, Dock.Right);
-            top.Children.Add(reset);
-            top.Children.Add(MakeText(row.Label, 13, Palette.Text, FontWeights.Normal));
-            box.Children.Add(top);
-            box.Children.Add(Bar(row.Used, row.Color));
             string warning = Palette.UsedWarning(row.Used);
-            box.Children.Add(MakeText(warning == "" ? row.UsedText : row.UsedText + " · " + warning, 12, Palette.Text, FontWeights.Normal));
-            if (row.Pace != "") box.Children.Add(MakeText(row.Pace, 11.5, row.PaceWarn ? Palette.Amber : Palette.Secondary, row.PaceWarn ? FontWeights.SemiBold : FontWeights.Normal));
+            if (warning != "")
+            {
+                TextBlock note = MakeText(warning, 12, Palette.Text, FontWeights.SemiBold);
+                note.VerticalAlignment = VerticalAlignment.Bottom;
+                note.Margin = new Thickness(8, 0, 0, 5);
+                DockPanel.SetDock(note, Dock.Right);
+                top.Children.Add(note);
+            }
+            top.Children.Add(MakeText(row.UsedText, 26, Palette.Text, FontWeights.SemiBold));
+            box.Children.Add(top);
+            string reset = Lower(row.ResetText);
+            box.Children.Add(MakeText(reset == "" ? row.Label : row.Label + " · " + reset, 12, Palette.Secondary, FontWeights.Normal));
+            box.Children.Add(Bar(row.Used, row.Color));
+            AddPace(box, row);
             return box;
         }
+
+        // Another limit, on one line over a thin bar; what needs a warning says so below it.
+        static UIElement Row(CardRow row)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 1, 0, 7) };
+            var top = new DockPanel();
+            string until = row.ResetText.StartsWith("Resets ", System.StringComparison.Ordinal) && !row.ResetText.StartsWith("Resets in ", System.StringComparison.Ordinal)
+                ? " until " + row.ResetText.Substring(7) : row.ResetText == "" ? "" : " · " + Lower(row.ResetText);
+            string used = row.UsedText.EndsWith(" used", System.StringComparison.Ordinal) ? row.UsedText.Substring(0, row.UsedText.Length - 5) : row.UsedText;
+            TextBlock right = MakeText(used + until, 12, Palette.Text, FontWeights.Normal);
+            right.Margin = new Thickness(8, 0, 0, 0);   // keeps a trimmed label off it
+            DockPanel.SetDock(right, Dock.Right);
+            top.Children.Add(right);
+            top.Children.Add(MakeText(row.Label, 12, Palette.Secondary, FontWeights.Normal));
+            box.Children.Add(top);
+            Grid bar = Bar(row.Used, row.Color);
+            bar.Height = 3;
+            bar.Margin = new Thickness(0, 4, 0, 2);
+            box.Children.Add(bar);
+            string warning = Palette.UsedWarning(row.Used);
+            if (warning != "") box.Children.Add(MakeText(char.ToUpperInvariant(warning[0]) + warning.Substring(1), 11.5, Palette.Text, FontWeights.SemiBold));
+            AddPace(box, row);
+            return box;
+        }
+
+        static void AddPace(StackPanel box, CardRow row)
+        {
+            if (row.Pace != "") box.Children.Add(MakeText(row.Pace, 11.5, row.PaceWarn ? Palette.Amber : Palette.Secondary, row.PaceWarn ? FontWeights.SemiBold : FontWeights.Normal));
+        }
+
+        static string Lower(string text) { return text == "" ? "" : char.ToLowerInvariant(text[0]) + text.Substring(1); }
 
         // A usage bar: the track, and the used part in its colour. Shared with the panel's tiles.
         public static Grid Bar(double used, string color)

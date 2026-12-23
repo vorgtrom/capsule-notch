@@ -2008,8 +2008,8 @@ namespace Capsule
                 CodexChat latest = codexActivity.Latest;
                 if (shown[cell] == codex && latest != null)
                 {
-                    // Its chats now, or the last one when they've all been quiet for a while.
-                    List<SessionRow> chats = CodexRows(now);
+                    // Its chats now, or the last one when none is running.
+                    List<SessionRow> chats = CodexRows(now).Where(c => !c.Finished && !c.Cancelled).ToList();
                     if (chats.Count == 0)
                     {
                         model.SessionsTitle = "Latest chat";

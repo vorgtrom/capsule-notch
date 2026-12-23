@@ -35,8 +35,8 @@ namespace Capsule
             var view = new CardView();
             view.Show(model, true);
             ArrangeCard(view);
-            TestRunner.Check(FindText(view, "73% used · near limit") != null && FindText(view, "50% used · high") != null &&
-                FindText(view, "50% used") != null, "the usage card shows warning words at the unrounded thresholds");
+            TestRunner.Check(FindText(view, "73% used").FontSize == 26 && FindText(view, "near limit") != null && FindText(view, "High") != null &&
+                FindText(view, "50%") != null, "the ring's limit is large, and the usage card shows warning words at the unrounded thresholds");
             TestRunner.Check(AllBorders(view).Any(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == NotchView.Brush(Palette.Amber).Color), "high context draws its bar amber");
         }
 
@@ -156,7 +156,7 @@ namespace Capsule
             double height = view.DesiredSize.Height - 2 * CardView.ShadowMargin;
             TestRunner.Near(0, b.Left, "the outline starts at the card's left");
             TestRunner.Near(CardView.CardWidth + CardView.PointerWidth, b.Right, "and ends at the pointer's tip");
-            TestRunner.Near(height, b.Height, "it is as tall as the card");
+            TestRunner.Check(Math.Abs(height - b.Height) < 0.01, "it is as tall as the card");
             TestRunner.Check(view.Outline.FillContains(new Point(CardView.CardWidth + CardView.PointerWidth - 2, 60)), "the pointer's tip is at its y");
             TestRunner.Check(!view.Outline.FillContains(new Point(CardView.CardWidth + 2, 20)), "and only there");
             view.Show(CardModel.From(ClaudeReading(), new List<SessionStatus>(), true, Now, En), false);
