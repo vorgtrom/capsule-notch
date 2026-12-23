@@ -34,9 +34,9 @@ file at its root, and verify that instead.
 
 | Scope | What Capsule uses it for (paste as the justification) |
 |---|---|
-| `https://www.googleapis.com/auth/calendar.events` | Shows the user's upcoming events on the capsule and in its panel, and adds, edits or deletes an event only when the user does so on Capsule's month page. |
+| `https://www.googleapis.com/auth/calendar.events` | Shows the user's upcoming events on the capsule and in its panel, and adds, edits or deletes an event only when the user does so on the month in Capsule's Calendar tab. |
 | `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | Lists the user's calendars so they can choose which ones Capsule shows. Read-only. |
-| `https://www.googleapis.com/auth/tasks` | Shows the user's Google Tasks with their events, and adds or ticks a task only when the user does so on Capsule's month page. |
+| `https://www.googleapis.com/auth/tasks` | Shows the user's Google Tasks with their events, and adds or ticks a task only when the user does so on the month in Capsule's Calendar tab. |
 
 All three are "sensitive" scopes (not "restricted"), so Google's review is a brand and scope review with a demo video,
 without a security assessment.
@@ -69,8 +69,8 @@ In **Verification Center**, submit the app. Google asks for:
   3. Allowing access, then Capsule's settings showing "Signed in as …" and a box for each calendar
      (calendarlist.readonly).
   4. The capsule and panel showing upcoming events (calendar.events, read).
-  5. On the month page: adding an event, editing it and deleting it (calendar.events, write).
-  6. On the month page: a task showing, adding a task and ticking it (tasks).
+  5. On the month in the Calendar tab: adding an event, editing it and deleting it (calendar.events, write).
+  6. On the month in the Calendar tab: a task showing, adding a task and ticking it (tasks).
   7. **Sign out** in settings.
 - **The privacy policy and home page** links from step 2.
 

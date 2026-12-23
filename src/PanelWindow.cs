@@ -80,7 +80,7 @@ namespace Capsule
                     return;
                 }
                 if (fileDragIn || view.ShelfTile.Dragging) return;
-                // The month page's keys first: Esc there cancels its form before it closes the panel.
+                // The month's keys first: Esc there cancels its form before it closes the panel.
                 if (view.ShowingMonth && view.Month.HandleKey(e.Key, Keyboard.FocusedElement as DependencyObject))
                 {
                     e.Handled = true;
@@ -123,6 +123,7 @@ namespace Capsule
                 Hide();
                 closing = false;
                 view.ShowBoard();   // the settings, and a secret typed into them but not saved, don't wait hidden for the next open
+                view.SelectTab(PanelView.HomeTab);   // the month isn't kept read for a hidden Calendar tab
             };
         }
 

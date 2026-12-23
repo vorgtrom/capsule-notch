@@ -312,7 +312,7 @@ namespace Capsule
             {
                 Guard("weather attribution", delegate { System.Diagnostics.Process.Start(WeatherApi.AttributionUrl); });
             };
-            panel.View.MonthClicked += delegate { Guard("month", OpenMonth); };
+            panel.View.MonthOpened += delegate { Guard("month", OpenMonth); };
             panel.View.UsageClicked += delegate { Guard("usage", OpenUsage); };
             panel.View.Usage.PeriodChosen += delegate(UsagePeriod p) { Guard("usage", delegate { usagePeriod = p; usageOffset = 0; ShowUsage(); }); };
             panel.View.Usage.GroupingChosen += delegate(bool byProject) { Guard("usage", delegate { SetUsageGrouping(byProject); }); };
@@ -1408,9 +1408,9 @@ namespace Capsule
             return Tuple.Create(false, NotionClient.Problem(client.LastFailure, false));
         }
 
-        // ---- The month page (month spec) ----
+        // ---- The month on the Calendar tab (month spec) ----
 
-        // Opens the month page on today, or goes back to today's month on it.
+        // Shows the month on today, or goes back to today's month.
         void OpenMonth()
         {
             DateTime today = DateTime.Today;
@@ -2330,6 +2330,7 @@ namespace Capsule
             ApplyGlass();
             notch.Restyle();
             panel.Restyle(PanelNow());
+            ShowMonthIfOpen();
             Render();
         }
 

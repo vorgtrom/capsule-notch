@@ -57,7 +57,7 @@ namespace Capsule
         public string Hint = "";    // instead of rows: not signed in, checking, or nothing coming up
         public string Note = "";    // what went wrong ("Couldn't reach Google"); the rows are then the last ones read
         public bool Dimmed;
-        public bool CanOpenMonth;   // connected: the tile offers the month page
+        public bool CanOpenMonth;   // connected: the month shows under the tile
     }
 
     // The calendar's "now" and "next", and what its cell, card and tile show (calendar spec §2). Pure: every function takes

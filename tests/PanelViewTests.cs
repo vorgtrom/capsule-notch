@@ -199,11 +199,21 @@ namespace Capsule
             Lay(view);
             TestRunner.Check(view.ClientIdBox.Text == "unfinished-client" && view.ClientSecretBox.Password == "synthetic-secret", "resizing keeps unfinished settings in memory");
             MonthModel month = CalendarMonth.Build(2026, 10, new DateTime(2026, 10, 6), CalendarDayTests.Fixture(), new List<GoogleTask>(), CalendarDayTests.At(10, 6, 8, 0), CalendarDayTests.Zone, En);
+            view.ShowBoard();
+            OnCalendar(view);
             view.ShowMonth(month);
             view.ConstrainHeight(240);
             view.Relayout();
             Lay(view);
             TestRunner.Check(view.DesiredSize.Height <= 280.5 && ScrollOf(view).ScrollableHeight > 0, "the month page also scrolls within the work area");
+        }
+
+        static void OnCalendar(PanelView view)
+        {
+            PanelModel model = Sample(0);
+            model.Calendar = new CalendarTile { CanOpenMonth = true };
+            view.Update(model);
+            view.SelectTab("calendar");
         }
 
         static void SettingsAndFormsKeepThePanelOpen()
@@ -219,6 +229,7 @@ namespace Capsule
             MonthModel month = CalendarMonth.Build(2026, 10, new DateTime(2026, 10, 6), CalendarDayTests.Fixture(), new List<GoogleTask>(), CalendarDayTests.At(10, 6, 8, 0), CalendarDayTests.Zone, En);
             month.CanAdd = true;
             month.Calendars.Add(new CalendarChoice { Id = "synthetic", Name = "Synthetic" });
+            OnCalendar(view);
             view.ShowMonth(month);
             Lay(view);
             TestRunner.Check(!view.KeepOpenOnDeactivate, "a month with no open form remains transient");

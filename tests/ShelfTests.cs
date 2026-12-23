@@ -122,9 +122,11 @@ namespace Capsule
             });
             WithInactivePanel(panel =>
             {
+                panel.View.Update(new PanelModel { Ideas = new IdeasTile(), Calendar = new CalendarTile { CanOpenMonth = true } });
+                panel.View.SelectTab("calendar");
                 panel.View.ShowMonth(new MonthModel());
-                TestRunner.Check(!panel.BeginFileDragAtNotch(), "a drag over the notch does not reopen an open month page");
-                TestRunner.Check(panel.View.ShowingMonth, "the month page stays visible");
+                TestRunner.Check(!panel.BeginFileDragAtNotch(), "a drag over the notch does not reopen an open Calendar tab");
+                TestRunner.Check(panel.View.ShowingMonth, "the month stays visible");
             });
 
             var closed = new PanelWindow();

@@ -357,22 +357,22 @@ With a calendar connected, the capsule gets a third cell:
 - **—** when nothing is left today. All-day, cancelled and declined events don't count.
 
 Hover it for the rest of today and tomorrow's first three events, plus Google Tasks due those days when you're signed
-in. The panel's Calendar tile shows the same.
+in. The panel's Calendar tab shows the same, with the [whole month](#the-month) under it.
 
 **Video meetings.** When an event has a Google Meet, Zoom, Teams or Webex link (in its conference details, location or
 notes), the Calendar tile shows **Join** beside it from ten minutes before it starts until it ends. A minute before it
 starts, a pill beside the calendar ring shows its title; click it to join.
 
-| Hover the calendar | The month page |
+| Hover the calendar | The Calendar tab |
 |:---:|:---:|
-| <img src="docs/images/calendar-card.png" width="328" alt="The calendar card: the rest of today, with the meeting under way highlighted and a task, then tomorrow's first events and a task"> | <img src="docs/images/month.png" width="340" alt="The month page: the month's days with coloured dots, today picked, and today's events and tasks with a pencil and a bin on each"> |
+| <img src="docs/images/calendar-card.png" width="328" alt="The calendar card: the rest of today, with the meeting under way highlighted and a task, then tomorrow's first events and a task"> | <img src="docs/images/month.png" width="340" alt="The Calendar tab: today's and tomorrow's events, then the month's days with coloured dots, today picked, and today's events and tasks with a pencil and a bin on each"> |
 
 There are three ways to connect. The one-click sign-in isn't in a release yet, so use the link or your own client for
 now.
 
 **Sign in with Google (one click, coming in a later release).** In Settings, under **Google Calendar**, click **Sign in
 with Google**, pick your account and allow access to your events, calendars and tasks. All your calendars show,
-changes come within 5 minutes, and you can add, edit and delete from the [month page](#the-month-page).
+changes come within 5 minutes, and you can add, edit and delete from the [month](#the-month).
 - Until Google finishes reviewing Capsule, it warns that the app isn't verified: click **Advanced**, then **Go to
   Capsule**. Google also limits an app under review to 100 users; if you hit that, use one of the ways below.
 - A build from source never has this button.
@@ -392,7 +392,7 @@ changes come within 5 minutes, and you can add, edit and delete from the [month 
   **Reset** it on the same page in Google Calendar and paste the new one.
 
 **Your own Google client (sign in; several calendars).** About ten minutes, once. You sign in instead of pasting a
-link, choose which calendars show, get changes within 5 minutes, and can add, edit and delete from the month page.
+link, choose which calendars show, get changes within 5 minutes, and can add, edit and delete from the month.
 
 <details>
 <summary>Set up your own Google client, step by step</summary>
@@ -441,16 +441,16 @@ click **Sign in again**.
 panel opens, after the PC wakes and when the network comes back. If Google can't be reached, it keeps the last list,
 dimmed after 15 minutes. If Google ends the sign-in, a balloon says so and **Sign in with Google** comes back.
 
-#### The month page
+#### The month
 
-Click the calendar button at the top right of the Calendar tile.
+Open the panel's Calendar tab: the month is under today's and tomorrow's events.
 
 | + Add event | Delete, asked first |
 |:---:|:---:|
-| <img src="docs/images/month-add.png" width="340" alt="The month page with the add form open: a title, All day, a start and end time, and Add or Cancel"> | <img src="docs/images/month-delete.png" width="340" alt="The month page with one event's row asking Delete this?, with Delete and Cancel"> |
+| <img src="docs/images/month-add.png" width="340" alt="The month with the add form open: a title, All day, a start and end time, and Add or Cancel"> | <img src="docs/images/month-delete.png" width="340" alt="The month with one event's row asking Delete this?, with Delete and Cancel"> |
 
 - **The month:** six weeks, with a dot per event in its calendar's colour and a grey one per task; **+** means more
-  than three. ‹ and › change the month, **Today** comes back, ← returns to the tiles.
+  than three. ‹ and › change the month, **Today** comes back.
 - **A day:** click it for its events, all-day first, then its tasks. Tick a task to mark it done in Google Tasks.
 - **+ Add event:** a title, then **All day** or a start and end time ("2:30 PM", "14:30" and "2pm" all work), and the
   calendar if you can add to more than one.
@@ -460,10 +460,10 @@ Click the calendar button at the top right of the Calendar tile.
   - The bin asks **Delete this?** first. Nothing is deleted until you click **Delete**.
   - For a repeating event, both change only that day's one. If the event has guests, Google emails them.
   - Events you were invited to, and read-only calendars such as holidays, have no buttons.
-- Adding, ticking, editing and deleting need a sign-in; with the link, the page only shows events.
+- Adding, ticking, editing and deleting need a sign-in; with the link, the month only shows events.
 - **Keys:** ← → move a day, ↑ ↓ a week, Page Up / Page Down a month. In the form, Enter saves and Esc cancels. Esc
   also cancels **Delete this?**, and otherwise closes the panel.
-- If the page asks you to turn on the Google Tasks API, enable it in your Cloud project (step 2 above). Tasks show up
+- If it asks you to turn on the Google Tasks API, enable it in your Cloud project (step 2 above). Tasks show up
   at the next read.
 
 ### Weather
@@ -666,8 +666,8 @@ redirects, so a request can't end up anywhere else.
 
 **Everything else.**
 - **Google Calendar:** with the link, Capsule only reads. Signed in, it reads your events, calendars and tasks due in
-  the days shown, and changes something only when you ask on the month page. It never touches events you were invited
-  to. Titles and names are shown only, held in memory, and never logged; what you type into the month page's forms goes
+  the days shown, and changes something only when you ask on the month. It never touches events you were invited
+  to. Titles and names are shown only, held in memory, and never logged; what you type into the month's forms goes
   only to Google; the log has counts only, such as "calendar: 7 events from 2 calendars"; `config.json` keeps your
   client's ID and the ids of the calendars whose box you changed. To come back from the browser, Capsule listens on `127.0.0.1` for that one sign-in, for up
   to 5 minutes.

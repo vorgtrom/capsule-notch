@@ -9,20 +9,19 @@ using WEllipse = System.Windows.Shapes.Ellipse;
 
 namespace Capsule
 {
-    // The month page (month spec §2), shown in the panel in place of the tiles: a header with the month and ‹ › Today, six
+    // The month (month spec §2), on a tile of the panel's Calendar tab: a header with the month and ‹ › Today, six
     // weeks of days with dots, and the selected day's events and tasks with + Add event and + Add task. The user's own events
     // and tasks have an edit and a delete button at the right, shown while the row is hovered; a delete asks first, on the
     // row. HandleKey takes the page's keys. Update redraws all of it but the open form, so what is being typed in it
     // survives the module's redraws.
     public sealed class MonthView : StackPanel
     {
-        const string BackGlyph = "\uE72B", PrevGlyph = "\uE76B", NextGlyph = "\uE76C";   // U+E72B Back, U+E76B and U+E76C the chevrons: icon-font glyphs, kept as escapes
+        const string PrevGlyph = "\uE76B", NextGlyph = "\uE76C";   // U+E76B and U+E76C the chevrons: icon-font glyphs, kept as escapes
         const string EditGlyph = "\uE70F", DeleteGlyph = "\uE74D";                         // U+E70F Edit (a pencil), U+E74D Delete (a bin)
         const string CheckGlyph = "\uE73E";                                                    // U+E73E CheckMark
         public const double CellHeight = 40;
 
         readonly DockPanel header = new DockPanel { LastChildFill = false };
-        readonly ScrollViewer scroll = PanelView.BodyScroll();
         readonly UniformGrid weekdays = new UniformGrid { Columns = 7, Rows = 1 };
         readonly UniformGrid grid = new UniformGrid { Columns = 7, Rows = CalendarMonth.Weeks };
         readonly StackPanel day = new StackPanel();
@@ -46,7 +45,7 @@ namespace Capsule
         string problem = "";                  // why the last change didn't work, under the day
         DateTime problemDay;
 
-        public event Action BackClicked, PreviousClicked, NextClicked, TodayClicked;
+        public event Action PreviousClicked, NextClicked, TodayClicked;
         public event Action<DateTime> DaySelected;
         public event Action<string, bool, string, string, string> AddEventRequested;   // title, all day, start, end, calendar id
         public event Action<string, string> AddTaskRequested;                         // title, list id
@@ -59,29 +58,17 @@ namespace Capsule
 
         public MonthView()
         {
-            Width = PanelView.PanelWidth;
-            HorizontalAlignment = HorizontalAlignment.Left;
-            Margin = new Thickness(0, 0, 0, PanelView.Pad);
-            header.Margin = new Thickness(PanelView.Pad + 4, PanelView.Pad, PanelView.Pad, 8);
+            header.Margin = new Thickness(0, 0, 0, 8);
             Children.Add(header);
-            var body = new StackPanel { Margin = new Thickness(PanelView.Pad + 4, 0, PanelView.Pad + 4, 0) };
             weekdays.Margin = new Thickness(0, 0, 0, 2);
-            body.Children.Add(weekdays);
-            body.Children.Add(grid);
+            Children.Add(weekdays);
+            Children.Add(grid);
             day.Margin = new Thickness(0, 10, 0, 0);
-            body.Children.Add(day);
+            Children.Add(day);
             form.Margin = new Thickness(0, 8, 0, 0);
             form.Visibility = Visibility.Collapsed;
-            body.Children.Add(form);
-            scroll.Content = body;
-            Children.Add(scroll);
+            Children.Add(form);
             BuildForm();
-        }
-
-        public void ConstrainHeight(double height)
-        {
-            header.Measure(new Size(PanelView.PanelWidth, double.PositiveInfinity));
-            scroll.MaxHeight = Math.Max(1, height - header.DesiredSize.Height - PanelView.Pad);
         }
 
         public bool FormOpen { get { return formKind != null; } }
@@ -106,9 +93,6 @@ namespace Capsule
         void BuildHeader()
         {
             header.Children.Clear();
-            Border back = Icon(BackGlyph, "Back", delegate { if (BackClicked != null) BackClicked(); });
-            back.Margin = new Thickness(-6, 0, 4, 0);
-            header.Children.Add(back);
             Border today = PanelView.PillButton("Today", delegate { if (TodayClicked != null) TodayClicked(); });
             today.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(today, Dock.Right);
