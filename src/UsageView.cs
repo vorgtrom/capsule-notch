@@ -82,21 +82,14 @@ namespace Capsule
             selectedGrouping = null;
             body.Children.Add(CardView.MakeText(model.Title, 12, Palette.Secondary, FontWeights.Normal));
             if (model.Heat == null) body.Children.Add(Switch());
-            else body.Children.Add(new Border { Height = 8 });
+            else body.Children.Add(new Border { Height = 2 });
 
-            foreach (PaceLine p in model.Pace)
-            {
-                TextBlock line = CardView.Wrap(CardView.MakeText(p.Text, 11.5, p.Warn ? Palette.Amber : Palette.Secondary, p.Warn ? FontWeights.SemiBold : FontWeights.Normal));
-                line.Margin = new Thickness(0, 0, 0, 2);
-                body.Children.Add(line);
-            }
-
-            var total = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            TextBlock number = CardView.MakeText(Format.Tokens(model.Total), 24, Palette.Text, FontWeights.SemiBold);
+            var total = new StackPanel { Orientation = Orientation.Horizontal };
+            TextBlock number = CardView.MakeText(Format.Tokens(model.Total), 30, Palette.Text, FontWeights.SemiBold);
             total.Children.Add(number);
             TextBlock unit = CardView.MakeText("tokens", 12, Palette.Secondary, FontWeights.Normal);
             unit.VerticalAlignment = VerticalAlignment.Bottom;
-            unit.Margin = new Thickness(6, 0, 0, 5);
+            unit.Margin = new Thickness(6, 0, 0, 6);
             total.Children.Add(unit);
             body.Children.Add(total);
             if (model.ApiValue != "")
@@ -109,6 +102,13 @@ namespace Capsule
                     body.Children.Add(CardView.MakeText("Some models have no listed price", 11.5, Palette.Secondary, FontWeights.Normal));
             }
             if (model.Progress != "") body.Children.Add(CardView.MakeText(model.Progress, 11.5, Palette.Secondary, FontWeights.Normal));
+
+            foreach (PaceLine p in model.Pace)
+            {
+                TextBlock line = CardView.Wrap(CardView.MakeText(p.Text, 11.5, p.Warn ? Palette.Amber : Palette.Secondary, p.Warn ? FontWeights.SemiBold : FontWeights.Normal));
+                line.Margin = new Thickness(0, p == model.Pace[0] ? 8 : 0, 0, 2);
+                body.Children.Add(line);
+            }
 
             if (model.Empty && model.Progress == "")
             {
@@ -272,7 +272,7 @@ namespace Capsule
             double width = PanelView.PanelWidth - 2 * (PanelView.Pad + 4);
             double step = (width - DayLabelWidth) / Math.Max(1, h.Columns.Count);
             double cell = step - HeatGap;
-            var canvas = new Canvas { Width = width, Height = MonthRow + 7 * step, Margin = new Thickness(0, 4, 0, 0) };
+            var canvas = new Canvas { Width = width, Height = MonthRow + 7 * step, Margin = new Thickness(0, 10, 0, 0) };
             foreach (var month in h.Months)
             {
                 TextBlock t = CardView.MakeText(month.Value, 10, Palette.Secondary, FontWeights.Normal);
