@@ -480,6 +480,7 @@ namespace Capsule
             TextBlock settingsTitle = CardView.MakeText("Settings", 15, Palette.Text, FontWeights.SemiBold);
             settingsTitle.VerticalAlignment = VerticalAlignment.Center;
             settingsHeader.Children.Add(settingsTitle);
+            foreach (Action restyle in connectionRestyle) restyle();
             foreach (TextBlock label in settingsLabels) label.Foreground = NotchView.Brush(Palette.Secondary);
             saveButtonHost.Child = PillButton("Save and test", SaveNotion);
             RenderGoogle();
@@ -1013,6 +1014,8 @@ namespace Capsule
             RaiseResized();
         }
 
+        readonly System.Collections.Generic.List<Action> connectionRestyle = new System.Collections.Generic.List<Action>();
+
         // A service on the Connections page: one line with its name and how it stands ("Connected", "Off", the place),
         // which opens its setup underneath. Closed at first, so the page is a short list.
         UIElement Connection(string key, string title, UIElement setup)
@@ -1044,13 +1047,23 @@ namespace Capsule
                 RaiseResized();
             };
             connectionOpen[key] = show;
-            Border row = Button(line, delegate { show(setup.Visibility != Visibility.Visible); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(10, 8, 10, 8));
+            Border row = Button(line, delegate { show(setup.Visibility != Visibility.Visible); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(11, 9, 11, 10));
             System.Windows.Automation.AutomationProperties.SetName(row, title);
-            row.Margin = new Thickness(Pad - 6, 0, Pad - 6, 2);   // its text lines up with the settings' own
+            row.CornerRadius = new CornerRadius(11);
+            ((FrameworkElement)setup).Margin = new Thickness(11, 0, 11, 11);
             var box = new StackPanel();
             box.Children.Add(row);
             box.Children.Add(setup);
-            return box;
+            var tile = new Border { Child = box, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Margin = new Thickness(Pad, 0, Pad, 8) };
+            connectionRestyle.Add(delegate
+            {
+                Theme theme = Theme.Current;
+                tile.Background = theme.Brush(theme.Tile);
+                tile.BorderBrush = theme.Brush(theme.TileRim);
+                name.Foreground = NotchView.Brush(Palette.Text);
+                status.Foreground = chevron.Foreground = NotchView.Brush(Palette.Secondary);
+            });
+            return tile;
         }
 
         // Every page at once, each service open: the previews and the tests read the settings as one list.
@@ -1059,7 +1072,7 @@ namespace Capsule
             foreach (StackPanel page in new[] { generalPage, connectionsPage, keysPage }) page.Visibility = Visibility.Visible;
             foreach (UIElement c in connectionsPage.Children)
             {
-                var box = c as StackPanel;
+                var box = ((Border)c).Child as StackPanel;
                 if (box != null && box.Children.Count == 2) box.Children[1].Visibility = Visibility.Visible;
             }
             RaiseResized();
