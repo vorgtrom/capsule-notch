@@ -14,7 +14,7 @@ namespace Capsule
         public double Used;
         public string Pace = "";   // "At this pace: full at 4:10 PM", or ""
         public bool PaceWarn;       // full before the reset: amber
-        public bool Headline;       // the limit the ring shows: drawn large, above the others
+        public bool Headline;       // the 5-hour limit: drawn large, above the others
     }
 
     public sealed class SessionRow
@@ -203,7 +203,7 @@ namespace Capsule
             m.Provider = r.Provider;
             m.Title = r.Provider == "codex" ? "Codex" : "Claude";
             m.Plan = r.Plan;
-            LimitWindow headline = r.DisplayWindow;
+            LimitWindow headline = r.Headline ?? r.DisplayWindow;   // always the 5-hour limit first, even when the ring shows a fuller weekly one
             foreach (LimitWindow w in r.Windows.OrderBy(x => x == headline ? 0 : 1))
             {
                 var row = new CardRow();

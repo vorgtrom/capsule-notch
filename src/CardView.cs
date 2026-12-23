@@ -300,7 +300,7 @@ namespace Capsule
             };
         }
 
-        // The limit the ring shows, large: the one answer most looks at the card are for.
+        // The 5-hour limit, large: the one answer most looks at the card are for.
         static UIElement HeadlineRow(CardRow row)
         {
             var box = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
