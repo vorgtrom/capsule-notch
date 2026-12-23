@@ -414,12 +414,12 @@ namespace Capsule
             if (s.ContextPercent >= 0 && !s.Finished)
             {
                 // Context as a thin bar, amber from SessionContext.WarnPercent.
-                var track = new Grid { Height = 3, Margin = new Thickness(16, 4, 0, 0) };
-                track.Children.Add(new Border { Background = NotchView.Brush(Palette.Track), CornerRadius = new CornerRadius(1.5) });
+                var track = new Grid { Height = 2, Margin = new Thickness(16, 5, 0, 1) };
+                track.Children.Add(new Border { Background = NotchView.Brush(Palette.Track), CornerRadius = new CornerRadius(1) });
                 track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, Math.Min(100, s.ContextPercent)), GridUnitType.Star) });
                 track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, 100 - Math.Min(100, s.ContextPercent)), GridUnitType.Star) });
                 Grid.SetColumnSpan(track.Children[0], 2);
-                var fill = new Border { Background = NotchView.Brush(s.ContextHigh ? Palette.Amber : Palette.Secondary), CornerRadius = new CornerRadius(1.5) };
+                var fill = new Border { Background = NotchView.Brush(s.ContextHigh ? Palette.Amber : Palette.Secondary), CornerRadius = new CornerRadius(1), Opacity = s.ContextHigh ? 1 : 0.7 };
                 track.Children.Add(fill);
                 box.Children.Add(track);
             }
