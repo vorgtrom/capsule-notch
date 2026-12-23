@@ -377,7 +377,8 @@ namespace Capsule
             string answerIn = "Answer in " + m.AppName;
             Border inClaude = Button(CardView.MakeText(answerIn, 12.5, Palette.Secondary, FontWeights.Normal),
                 delegate { Raise(Make(PromptAction.InClaude)); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(10, 4, 10, 5));
-            inClaude.Margin = new Thickness(0, 0, 6, 6);
+            // After three buttons it falls on a line of its own, where its text lines up with everything above.
+            inClaude.Margin = new Thickness(m.Kind == PromptCardModel.Approval && m.CanAlwaysAllow ? -10 : 0, 0, 6, 6);
             AutomationProperties.SetName(inClaude, answerIn);
             buttons.Children.Add(inClaude);
             Children.Add(buttons);
