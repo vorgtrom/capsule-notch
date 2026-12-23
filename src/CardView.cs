@@ -142,7 +142,7 @@ namespace Capsule
                 glass.Apply(plain, null, ShadowMargin);
                 return;
             }
-            glass.Apply(MakeOutline(height, pointRight, y), MakeOutline(height, pointRight, y, false), ShadowMargin, pointRight ? Dock.Right : Dock.Left);
+            glass.Apply(MakeOutline(height, pointRight, y), MakeOutline(height, pointRight, y, false), ShadowMargin, pointRight ? Dock.Right : Dock.Left, PointerWidth);
         }
 
         // The card and its neck, y DIPs down: a waist with the curves the capsule has at the screen edge, PointerHeight tall

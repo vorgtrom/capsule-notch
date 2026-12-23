@@ -156,9 +156,11 @@ namespace Capsule
             view.SetSlim(slim);
         }
 
+        double joinedAt = double.NaN;
         // The hover card's neck meets the capsule at this height on the screen (HoverCard.Joined).
         public void Join(double screenY)
         {
+            joinedAt = screenY;
             view.SetJoin(IsVisible && !double.IsNaN(screenY) ? view.PointFromScreen(new Point(0, screenY)).Y : double.NaN);
         }
 
@@ -211,6 +213,7 @@ namespace Capsule
             RECT r = TopEdge ? Layout.NotchRectTop(monitor.Work, position, width, height) : Layout.NotchRect(monitor.Work, LeftEdge, position, width, height);
             Native.MovePair(hwnd, GlassHandle, r.Left, r.Top, r.Width, r.Height);
             if (glass != null) glass.SetShape(view.Shape, monitor.Scale, r.Width, r.Height);
+            Join(joinedAt);   // an open card stayed where it was
         }
 
         // A cell's ring in physical screen pixels, for placing the card beside it.
