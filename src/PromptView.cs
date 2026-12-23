@@ -370,7 +370,7 @@ namespace Capsule
             }
             else if (m.Kind == PromptCardModel.Question)
             {
-                advance = Pill(m.IsLast ? "Send" : "Next", m.IsLast ? PromptAction.Send : PromptAction.Next);
+                advance = Pill(m.IsLast ? "Send" : "Next", m.IsLast ? PromptAction.Send : PromptAction.Next, true);
                 buttons.Children.Add(advance);
                 SetCanAdvance(m.CanAdvance);
             }
@@ -600,9 +600,20 @@ namespace Capsule
         }
 
         // The panel's pill, with this view's own button behaviour.
-        Border Pill(string text, string kind)
+        // main: the step that moves a question on, in the text's colour. Allow and Deny stay equal, so neither is nudged.
+        Border Pill(string text, string kind, bool main = false)
         {
-            Border b = PanelView.PillButton(text, delegate { Raise(Make(kind)); }, Button);
+            Border b;
+            if (main)
+            {
+                Theme theme = Theme.Current;
+                TextBlock label = CardView.MakeText(text, 12.5, Palette.Text, FontWeights.SemiBold);
+                label.Foreground = theme.Light ? Brushes.White : theme.Brush(Color.FromRgb(0x1C, 0x1C, 0x1E));
+                Color ink = theme.Text;
+                b = Button(label, delegate { Raise(Make(kind)); }, NotchView.Brush(Palette.Text), theme.Brush(Color.FromArgb(0xD8, ink.R, ink.G, ink.B)), new Thickness(16, 4, 16, 5));
+                AutomationProperties.SetName(b, text);
+            }
+            else b = PanelView.PillButton(text, delegate { Raise(Make(kind)); }, Button);
             b.Margin = new Thickness(0, 0, 6, 6);
             return b;
         }
