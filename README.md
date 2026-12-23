@@ -197,7 +197,7 @@ to pick one with the keyboard.
 
 ### Hover a ring
 
-- **Claude:** the limit its ring shows, large, with when it resets; your other limits, one line each; their pace (see
+- **Claude:** your 5-hour limit, large, with when it resets; your weekly limits under it, one line each; their pace (see
   [Pace](#pace)); then your live Claude Code sessions. Finished ones are in the panel.
   Each is one row:
   - a dot for its state: amber waiting on you, an open circle working, red stopped on an API error;

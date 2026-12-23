@@ -194,8 +194,8 @@ namespace Capsule
             TestRunner.Eq("Claude p", string.Join(" ", quiet.SessionRows.Select(x => x.Project)), "a finished session is left to the panel; one that hit an error stays");
             Reading weekly = ClaudeReading();
             weekly.Windows[1].Used = 90;
-            CardModel swapped = CardModel.From(weekly, null, true, Now, En);
-            TestRunner.Check(swapped.Rows[0].Label == "Weekly · all models" && swapped.Rows[0].Headline && !swapped.Rows[1].Headline && swapped.Rows[0].Used == weekly.DisplayWindow.Used, "the card leads with the limit the ring shows");
+            CardModel fuller = CardModel.From(weekly, null, true, Now, En);
+            TestRunner.Check(fuller.Rows[0].Used == weekly.Headline.Used && fuller.Rows[0].Headline && !fuller.Rows[1].Headline && fuller.Rows[1].Label == "Weekly · all models", "the 5-hour limit stays on top of a fuller weekly one");
             TestRunner.Eq("Claude", m.SessionRows[0].Project, "a session without a project is called Claude");
             TestRunner.Eq("waiting · needs you", m.SessionRows[0].Status, "waiting without a reason");
             TestRunner.Eq(Palette.Amber, m.SessionRows[0].Color, "waiting rows are amber");
