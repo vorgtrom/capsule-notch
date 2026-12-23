@@ -58,7 +58,7 @@ scoop install capsule/capsule
 
 Then start **Capsule** from the Start menu (Scoop Apps → Capsule).
 
-**With winget** (once Microsoft has accepted the package):
+**With winget:**
 
 ```pwsh
 winget install vorgtrom.Capsule
