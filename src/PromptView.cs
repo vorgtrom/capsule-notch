@@ -556,7 +556,7 @@ namespace Capsule
         {
             Theme theme = Theme.Current;
             Color ink = theme.Text;
-            Brush lit = theme.Brush(Color.FromArgb(0x40, ink.R, ink.G, ink.B));
+            Brush lit = theme.Brush(Color.FromArgb(theme.Light ? (byte)0x12 : (byte)0x24, ink.R, ink.G, ink.B));
             var inner = new DockPanel();
             if (multi)
             {
@@ -593,7 +593,10 @@ namespace Capsule
             if (description != "") texts.Children.Add(CardView.Wrap(CardView.MakeText(description, 11.5, Palette.Secondary, FontWeights.Normal)));
             inner.Children.Add(texts);
             Brush rest = chosen && !multi ? lit : theme.Brush(theme.Tile);
-            Border row = Button(inner, click, rest, chosen && !multi ? lit : NotchView.Brush(Palette.Track), new Thickness(10, 6, 10, 7));
+            Border row = Button(inner, click, rest, chosen && !multi ? lit : NotchView.Brush(Palette.Track), new Thickness(9, 5, 9, 6));
+            // The chosen answer is outlined in the text's colour; the others keep the same size with a clear edge.
+            row.BorderThickness = new Thickness(1);
+            row.BorderBrush = chosen && !multi ? NotchView.Brush(Palette.Text) : Brushes.Transparent;
             row.Margin = new Thickness(0, 0, 0, 4);
             AutomationProperties.SetName(row, (description != "" ? label + ", " + description : label) + (chosen ? ", chosen" : ""));
             return row;
