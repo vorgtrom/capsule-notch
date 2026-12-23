@@ -535,7 +535,7 @@ namespace Capsule
             var e = root as UIElement;
             if (e != null && e.Visibility != Visibility.Visible) return null;
             var t = root as TextBlock;
-            if (t != null && t.Text == text) return t;
+            if (t != null && (t.Text == text || System.Windows.Automation.AutomationProperties.GetName(t) == text)) return t;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             {
                 TextBlock found = FindText(VisualTreeHelper.GetChild(root, i), text);

@@ -35,7 +35,7 @@ namespace Capsule
             var view = new CardView();
             view.Show(model, true);
             ArrangeCard(view);
-            TestRunner.Check(FindText(view, "73% used").FontSize == 26 && FindText(view, "near limit") != null && FindText(view, "High") != null &&
+            TestRunner.Check(FindText(view, "73% used").FontSize == 30 && FindText(view, "near limit") != null && FindText(view, "High") != null &&
                 FindText(view, "50%") != null, "the ring's limit is large, and the usage card shows warning words at the unrounded thresholds");
             TestRunner.Check(AllBorders(view).Any(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == NotchView.Brush(Palette.Amber).Color), "high context draws its bar amber");
         }
@@ -250,7 +250,7 @@ namespace Capsule
         static TextBlock FindText(DependencyObject root, string text)
         {
             var t = root as TextBlock;
-            if (t != null && (t.Text == text || t.Inlines.OfType<System.Windows.Documents.Run>().Any(r => r.Text == text))) return t;
+            if (t != null && (t.Text == text || System.Windows.Automation.AutomationProperties.GetName(t) == text || t.Inlines.OfType<System.Windows.Documents.Run>().Any(r => r.Text == text))) return t;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             {
                 TextBlock found = FindText(VisualTreeHelper.GetChild(root, i), text);

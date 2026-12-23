@@ -432,6 +432,7 @@ namespace Capsule
         public static TextBlock BigNumber(string text, double size)
         {
             TextBlock t = MakeText("", size, Palette.Text, FontWeights.SemiBold);
+            System.Windows.Automation.AutomationProperties.SetName(t, text);   // drawn in two pieces, read out as one
             int space = text.IndexOf(' ');
             t.Inlines.Add(new System.Windows.Documents.Run(space < 0 ? text : text.Substring(0, space)));
             if (space > 0) t.Inlines.Add(new System.Windows.Documents.Run(text.Substring(space)) { FontSize = Math.Round(size / 2), FontWeight = FontWeights.Normal, Foreground = NotchView.Brush(Palette.Secondary) });
