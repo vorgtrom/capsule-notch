@@ -1854,6 +1854,7 @@ namespace Capsule
             Border join = PillButton("Join", delegate { if (JoinClicked != null) JoinClicked(url); });
             join.ToolTip = "Join on " + MeetingLink.Service(url);
             join.Margin = new Thickness(6, 1, 0, 1);
+            line.Margin = new Thickness(-6, 0, 0, 0);   // its highlight stops short of the button
             DockPanel.SetDock(join, Dock.Right);
             grid.Children.Add(join);
             grid.Children.Add(line);
