@@ -2191,47 +2191,65 @@ namespace Capsule
         // The ring switches, Clipboard history, and the focus lengths, as config.json has them now.
         public void ShowRings(Config c)
         {
-            ringsBox.Children.Clear();
-            ringsBox.Children.Add(SettingsHeading("Rings"));
+            StackPanel rings = SettingsGroup(ringsBox, "Rings", true);
             string[] labels = { "Claude", "Codex", "Calendar", "Music", "Focus timer" };
             for (int i = 0; i < Config.RingNames.Length; i++)
             {
                 string name = Config.RingNames[i];
                 bool on = c.RingOn(name);
                 bool can = !on || c.CanTurnOff(name);
-                ringsBox.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
+                rings.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
             }
             bool renew = c.RenewClaudeSignIn;
-            ringsBox.Children.Insert(2, SwitchRow("Renew Claude sign-in in the background", renew, true, null,
+            rings.Children.Insert(1, SwitchRow("Renew Claude sign-in in the background", renew, true, null,
                 delegate { if (ClaudeRenewalToggled != null) ClaudeRenewalToggled(!renew); }));
-            capsuleBox.Children.Clear();
-            capsuleBox.Children.Add(SettingsHeading("The capsule"));
+            StackPanel capsule = SettingsGroup(capsuleBox, "The capsule", true);
             bool slimOn = c.SlimCapsule;
-            capsuleBox.Children.Add(SwitchRow("Slim capsule", slimOn, true, "A thin line on the screen edge until you point at it", delegate { if (SlimToggled != null) SlimToggled(!slimOn); }));
+            capsule.Children.Add(SwitchRow("Slim capsule", slimOn, true, "A thin line on the screen edge until you point at it", delegate { if (SlimToggled != null) SlimToggled(!slimOn); }));
             bool autostart = AutostartOn();
-            capsuleBox.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
+            capsule.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
             bool sounds = c.Sounds;
-            capsuleBox.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
+            capsule.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
             bool alerts = c.LimitAlerts;
-            capsuleBox.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
+            capsule.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
             bool finished = c.FinishedAlerts;
-            capsuleBox.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
+            capsule.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
             bool device = c.DeviceLight;
-            capsuleBox.Children.Add(SwitchRow("Show when the mic or camera is in use", device, true, "A ring while any app is using them, as Windows records it", delegate { if (OptionToggled != null) OptionToggled("device_light", !device); }));
+            capsule.Children.Add(SwitchRow("Show when the mic or camera is in use", device, true, "A ring while any app is using them, as Windows records it", delegate { if (OptionToggled != null) OptionToggled("device_light", !device); }));
             bool hide = c.HideFromCapture;
-            capsuleBox.Children.Add(SwitchRow("Hide from screen sharing", hide, true, "The panel, cards and news stay out of screen shares, recordings and screenshots", delegate { if (OptionToggled != null) OptionToggled("hide_from_capture", !hide); }));
+            capsule.Children.Add(SwitchRow("Hide from screen sharing", hide, true, "The panel, cards and news stay out of screen shares, recordings and screenshots", delegate { if (OptionToggled != null) OptionToggled("hide_from_capture", !hide); }));
             bool clip = c.ClipboardHistory;
-            capsuleBox.Children.Add(SwitchRow("Clipboard history", clip, true, "The last 25 copies, in memory only", delegate { if (ClipboardToggled != null) ClipboardToggled(!clip); }));
+            capsule.Children.Add(SwitchRow("Clipboard history", clip, true, "The last 25 copies, in memory only", delegate { if (ClipboardToggled != null) ClipboardToggled(!clip); }));
             if (c.RingOn("focus"))
             {
-                ringsBox.Children.Add(SettingsHeading("Focus lengths"));
-                ringsBox.Children.Add(StepperRow("Focus", c.FocusMinutes, 5, 5, Config.MaxFocusMinutes, "focus"));
-                ringsBox.Children.Add(StepperRow("Short break", c.ShortBreakMinutes, 1, 1, Config.MaxBreakMinutes, "short"));
-                ringsBox.Children.Add(StepperRow("Long break, after " + FocusTimer.RoundsPerSet, c.LongBreakMinutes, 5, 5, Config.MaxBreakMinutes, "long"));
+                StackPanel lengths = SettingsGroup(ringsBox, "Focus lengths", false);
+                lengths.Children.Add(StepperRow("Focus", c.FocusMinutes, 5, 5, Config.MaxFocusMinutes, "focus"));
+                lengths.Children.Add(StepperRow("Short break", c.ShortBreakMinutes, 1, 1, Config.MaxBreakMinutes, "short"));
+                lengths.Children.Add(StepperRow("Long break, after " + FocusTimer.RoundsPerSet, c.LongBreakMinutes, 5, 5, Config.MaxBreakMinutes, "long"));
                 bool quiet = c.FocusQuiet;
-                ringsBox.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
+                lengths.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
             }
             RaiseResized();
+        }
+
+        // A heading and its rows on one tile, like the panel's own tiles. first clears what the box showed before.
+        static StackPanel SettingsGroup(StackPanel box, string heading, bool first)
+        {
+            if (first) box.Children.Clear();
+            box.Children.Add(SettingsHeading(heading));
+            Theme theme = Theme.Current;
+            var rows = new StackPanel();
+            box.Children.Add(new Border
+            {
+                Child = rows,
+                Background = theme.Brush(theme.Tile),
+                BorderBrush = theme.Brush(theme.TileRim),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(-4, 0, -4, 6),
+            });
+            return rows;
         }
 
         static TextBlock SettingsHeading(string text)
