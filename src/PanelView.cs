@@ -535,7 +535,9 @@ namespace Capsule
             Color c = tint.Value, toward = theme.Light ? Colors.White : Colors.Black;
             double keep = theme.Light ? 0.45 : 0.55;
             var shade = Color.FromArgb(0xF0, (byte)(c.R * keep + toward.R * (1 - keep)), (byte)(c.G * keep + toward.G * (1 - keep)), (byte)(c.B * keep + toward.B * (1 - keep)));
-            var fill = new LinearGradientBrush(shade, theme.Tile, new Point(0, 0), new Point(0, 1));
+            var fill = new LinearGradientBrush(shade,
+                theme.Light ? theme.Tile : Color.FromArgb(0x38, shade.R, shade.G, shade.B),   // the dark tile is see-through white: fading to it went through a grey band
+                new Point(0, 0), new Point(0, 1));
             fill.Freeze();
             musicTile.Background = fill;
         }
