@@ -48,6 +48,7 @@ namespace Capsule
             Title = "Capsule";
             view.HorizontalAlignment = HorizontalAlignment.Left;
             view.VerticalAlignment = VerticalAlignment.Top;
+            view.ShapeChanged += CutGlass;
             Content = view;
             AllowDrop = true;
             PreviewDragEnter += OnFileDragOver;
@@ -152,12 +153,15 @@ namespace Capsule
         public void UpdateSlim()
         {
             bool slim = SlimWhenIdle && !IsMouseOver && !pressed && !KeepWide();
-            if (view.SetSlim(slim) && glass != null && monitor != null)
-            {
-                RECT r;
-                Native.GetWindowRect(hwnd, out r);
-                glass.SetShape(view.Shape, monitor.Scale, r.Width, r.Height);
-            }
+            view.SetSlim(slim);
+        }
+
+        // The capsule is stretching: its blur keeps to its shape.
+        void CutGlass()
+        {
+            if (glass == null || monitor == null) return;
+            Size size = view.ViewSize;
+            glass.SetShape(view.Shape, monitor.Scale, (int)Math.Round(size.Width * monitor.Scale), (int)Math.Round(size.Height * monitor.Scale));
         }
 
         // Every 2 s from the Controller: stay above other topmost windows, the glass right below.

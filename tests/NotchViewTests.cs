@@ -19,7 +19,7 @@ namespace Capsule
             Rect shape = view.Shape.Bounds;
             TestRunner.Check(Math.Abs(shape.Top) < 0.5 && Math.Abs(shape.Height - NotchView.TopHeight) < 0.5 && Math.Abs(shape.Width - view.ViewSize.Width) < 0.5, "its glass hangs from the top edge, across its width");
             view.SetSlim(true);
-            TestRunner.Check(view.Shape.Bounds.Height <= NotchView.SlimWidth + 0.5, "slim, it's a line under the top edge");
+            TestRunner.Check(view.Shape.Bounds.Height <= NotchView.SlimWidth + 0.5 && Math.Abs(view.Shape.Bounds.Top) < 0.5, "slim, it's a line under the top edge");
         }
 
         static void SlimCapsule()
@@ -33,6 +33,18 @@ namespace Capsule
                 Rect line = view.Shape.Bounds;
                 TestRunner.Near(NotchView.SlimWidth, line.Width, "the slim capsule is a thin line");
                 TestRunner.Near(left ? 0 : NotchView.PillWidth - NotchView.SlimWidth, line.X, "on the screen edge's side (" + (left ? "left" : "right") + ")");
+                TestRunner.Near(NotchView.SlimLength, line.Height, "and a short one");
+                TestRunner.Near(full.Height / 2, line.Y + line.Height / 2, "in the middle of the capsule's place");
+                view.Measure(full);
+                view.Arrange(new Rect(full));
+                view.UpdateLayout();
+                TestRunner.Check(VisualTreeHelper.HitTest(view, new Point(left ? 2 : NotchView.PillWidth - 2, NotchView.Shoulder + 3)) != null, "the pointer finds it all along that place, not just on the line");
+                TestRunner.Check(VisualTreeHelper.HitTest(view, new Point(NotchView.PillWidth / 2, full.Height / 2)) == null, "but not beside it");
+                view.Openness = 0.5;
+                Rect half = view.Shape.Bounds;
+                TestRunner.Check(half.Width > NotchView.SlimWidth && half.Width < NotchView.PillWidth && half.Height > line.Height && half.Height < full.Height, "halfway it is between the two");
+                TestRunner.Near(left ? 0 : NotchView.PillWidth, left ? half.Left : half.Right, "and still on the screen edge");
+                view.Openness = 0;
                 TestRunner.Check(view.ViewSize == full, "the window keeps its size, so the pointer finds the full capsule there");
                 var layer = (UIElement)VisualTreeHelper.GetParent(view.CellParts[0]);
                 TestRunner.Near(0, layer.Opacity, "its rings are hidden");
