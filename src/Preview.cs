@@ -295,9 +295,9 @@ namespace Capsule
             m.ShowTasks = true;
             m.Calendars.Add(new CalendarChoice { Id = "you@example.com", Name = "you@example.com", Color = "#9fe1e7" });
             m.Lists.Add(new TaskList { Id = "tasks", Title = "My Tasks" });
-            SaveMonthPage(dir, "month" + suffix + ".png", m, null, null);
-            SaveMonthPage(dir, "month-add" + suffix + ".png", m, "+ Add event", "Lunch with Sam");
-            SaveMonthPage(dir, "month-delete" + suffix + ".png", m, "Ask to delete: 1:1 with Sam", null);
+            SaveMonthPage(dir, "month" + suffix + ".png", m, now, null, null);
+            SaveMonthPage(dir, "month-add" + suffix + ".png", m, now, "+ Add event", "Lunch with Sam");
+            SaveMonthPage(dir, "month-delete" + suffix + ".png", m, now, "Ask to delete: 1:1 with Sam", null);
         }
 
         static CalendarEvent Timed(DateTime day, int hour, int minute, int minutes, string title, string color, TimeZoneInfo zone)
@@ -307,9 +307,11 @@ namespace Capsule
         }
 
         // click: the automation name or the text of what to click first; title: typed into the form it opens.
-        static void SaveMonthPage(string dir, string name, MonthModel m, string click, string title)
+        static void SaveMonthPage(string dir, string name, MonthModel m, long now, string click, string title)
         {
             var view = new PanelView();
+            view.Update(new PanelModel { Ideas = new IdeasTile(), Calendar = CalendarDay.Tile(SampleCalendar(now), now, TimeZoneInfo.Local, new CultureInfo("en-US")) });
+            view.SelectTab("calendar");
             view.ShowMonth(m);
             if (click != null) Click(Find(view, click));
             if (title != null) view.Month.TitleBox.Text = title;

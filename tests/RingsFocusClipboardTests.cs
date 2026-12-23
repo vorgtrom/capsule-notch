@@ -56,6 +56,8 @@ namespace Capsule
             foreach (string name in Config.RingNames) if (name != "focus") one.Rings[name] = false;
             TestRunner.Check(!one.CanTurnOff("focus"), "the last ring on can't be switched off");
             TestRunner.Check(one.CanTurnOff("claude"), "a ring already off can always be asked about");
+            one.Rings["higgsfield"] = true;
+            TestRunner.Check(!one.CanTurnOff("focus"), "Higgsfield's doesn't count: signed out, it shows nothing");
             one.Rings["claude"] = true;
             TestRunner.Check(one.CanTurnOff("focus"), "with another ring on, it can");
 
@@ -553,6 +555,8 @@ namespace Capsule
             view.RingToggled += delegate(string name, bool on) { toggled = name + (on ? " on" : " off"); };
             ClickSwitch(view, "Claude, on");
             TestRunner.Check(toggled == null, "the last ring on can't be switched off");
+            ClickSwitch(view, "Higgsfield, off");
+            TestRunner.Eq("higgsfield on", toggled, "Higgsfield has a switch too");
             ClickSwitch(view, "Music, off");
             TestRunner.Eq("music on", toggled, "a switch turns its ring on");
         }

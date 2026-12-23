@@ -42,7 +42,7 @@ namespace Capsule
         {
             // key, icon glyph (in both icon fonts, kept as an escape), name
             new[] { HomeTab, "\uE80F", "Home" },
-            new[] { "calendar", "\uE163", "Calendar" },   // not E787: that is the tile's month button
+            new[] { "calendar", "\uE163", "Calendar" },
             new[] { "weather", "\uE753", "Weather" },
             new[] { "music", "\uE8D6", "Music" },
             new[] { "focus", "\uE916", "Focus" },
@@ -96,7 +96,9 @@ namespace Capsule
         readonly StackPanel settings = new StackPanel();
         readonly StackPanel settingsBody = new StackPanel();
         readonly ScrollViewer settingsScroll = BodyScroll();
-        readonly MonthView month = new MonthView();   // the month page (month spec §2), in the tiles' place like the settings
+        readonly MonthView month = new MonthView();   // the month (month spec §2), on the Calendar tab under the agenda
+        readonly Border monthTile = new Border();     // its own tile: the agenda's is rebuilt on every update, and would lose the open form
+        bool monthShown;                              // what MonthOpened and MonthClosed last said
         readonly UsageView usage = new UsageView();   // the Usage page (usage history spec §3), likewise
         readonly PasswordBox secretBox = new PasswordBox();
         readonly TextBox linkBox = new TextBox();
@@ -173,7 +175,7 @@ namespace Capsule
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Gap) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (int i = 0; i < 23; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
+            for (int i = 0; i < 25; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
             Place(claudeTile, 0, 0, 1);
             Place(codexTile, 0, 2, 1);
             Place(needsYouTile, 2, 0, 3);
@@ -190,11 +192,14 @@ namespace Capsule
             musicTile.Child = music;
             Place(ideasTile, 20, 0, 3);
             Place(higgsfieldTile, 22, 0, 3);
+            Place(monthTile, 24, 0, 3);   // alone with the agenda on its tab, so right under it
+            monthTile.Child = month;
             needsYouTile.Child = needsYou;
             needsYouTile.Visibility = Visibility.Collapsed;
-            foreach (Border tile in new[] { calendarTile, weatherTile, musicTile, focusTile, clipTile, higgsfieldTile }) tile.Visibility = Visibility.Collapsed;
+            foreach (Border tile in new[] { calendarTile, monthTile, weatherTile, musicTile, focusTile, clipTile, higgsfieldTile }) tile.Visibility = Visibility.Collapsed;
             foreach (Border tile in new[] { claudeTile, codexTile, needsYouTile, askTile, sessionsTile, higgsfieldTile }) tileTab[tile] = HomeTab;
             tileTab[calendarTile] = "calendar";
+            tileTab[monthTile] = "calendar";
             tileTab[weatherTile] = "weather";
             tileTab[musicTile] = "music";
             tileTab[focusTile] = "focus";
@@ -253,10 +258,7 @@ namespace Capsule
             Children.Add(glass);
             Children.Add(board);
             Children.Add(settings);
-            month.Visibility = Visibility.Collapsed;
-            month.BackClicked += ShowBoard;
             month.Resized += RaiseResized;
-            Children.Add(month);
             usage.Visibility = Visibility.Collapsed;
             usage.BackClicked += ShowBoard;
             usage.Resized += RaiseResized;
@@ -340,7 +342,7 @@ namespace Capsule
         internal ShelfView ShelfTile { get { return shelfTile; } }
         public MusicView Music { get { return music; } }
         public bool ShowingSettings { get { return settings.Visibility == Visibility.Visible; } }
-        public bool ShowingMonth { get { return month.Visibility == Visibility.Visible; } }
+        public bool ShowingMonth { get { return board.Visibility == Visibility.Visible && monthTile.Visibility == Visibility.Visible; } }
         public bool KeepOpenOnDeactivate { get { return ShowingSettings || (ShowingMonth && month.FormOpen); } }
         public MonthView Month { get { return month; } }
         public UsageView Usage { get { return usage; } }
@@ -354,23 +356,28 @@ namespace Capsule
             usage.Update(m);
             board.Visibility = Visibility.Collapsed;
             settings.Visibility = Visibility.Collapsed;
-            month.Visibility = Visibility.Collapsed;
             usage.Visibility = Visibility.Visible;
+            TellMonth();
             Relayout();
             RaiseResized();
         }
-        public event Action MonthClicked;      // the Calendar tile's month button: the Controller calls ShowMonth
-        public event Action MonthClosed;       // the month page gave way to the tiles (←, or the panel closing)
+        public event Action MonthOpened;       // the Calendar tab shows, connected: the Controller calls ShowMonth
+        public event Action MonthClosed;       // it gave way to another tab, the settings or the Usage page, or the panel closed
 
-        // The month page in the tiles' place, or redrawn in place when it already shows.
+        // Says once when the month comes into view, and once when it leaves.
+        void TellMonth()
+        {
+            if (ShowingMonth == monthShown) return;
+            monthShown = !monthShown;
+            Action tell = monthShown ? MonthOpened : MonthClosed;
+            if (tell != null) tell();
+        }
+
+        // What the month on the Calendar tab says.
         public void ShowMonth(MonthModel m)
         {
             month.Update(m);
-            board.Visibility = Visibility.Collapsed;
-            settings.Visibility = Visibility.Collapsed;
-            usage.Visibility = Visibility.Collapsed;
-            month.Visibility = Visibility.Visible;
-            // Redrawn in place, the page can grow or shrink too (the day's list, its Add buttons once read): the glass and
+            // Redrawn in place, it can grow or shrink too (the day's list, its Add buttons once read): the glass and
             // the window follow it every time.
             Relayout();
             RaiseResized();
@@ -386,7 +393,7 @@ namespace Capsule
             month.Restyle();
             usage.Restyle();
             music.Restyle();
-            foreach (Border tile in new[] { claudeTile, codexTile, higgsfieldTile, askTile, sessionsTile, calendarTile, weatherTile, musicTile, focusTile, clipTile, shelfTile, ideasTile, needsYouTile })
+            foreach (Border tile in new[] { claudeTile, codexTile, higgsfieldTile, askTile, sessionsTile, calendarTile, monthTile, weatherTile, musicTile, focusTile, clipTile, shelfTile, ideasTile, needsYouTile })
             {
                 tile.CornerRadius = new CornerRadius(TileRadius);
                 tile.Padding = new Thickness(TilePad);
@@ -506,12 +513,14 @@ namespace Capsule
             sessionsTile.Child = m.Sessions != null ? SessionsContent(m.Sessions) : null;
             Show(calendarTile, m.Calendar != null);
             calendarTile.Child = m.Calendar != null ? CalendarContent(m.Calendar) : null;
+            Show(monthTile, m.Calendar != null && m.Calendar.CanOpenMonth);
             UpdateWeather(m.Weather);
             BuildIdeas(m.Ideas);
             UpdateNeedsYou(m.NeedsYou);
             UpdateFocus(m.Focus);
             UpdateClipboard(m.Clipboard);
             UpdateMusic(m.Music);
+            TellMonth();
         }
 
         public void UpdateMusic(MusicSnapshot model)
@@ -625,6 +634,7 @@ namespace Capsule
         {
             tab = key;
             ApplyTab();
+            TellMonth();
             FixGaps();
             Relayout();
             RaiseResized();   // the window fits the new tab now: a taller one waited for the next refresh, up to a second, cut off
@@ -742,7 +752,7 @@ namespace Capsule
             Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double height = Math.Max(DesiredSize.Height - 2 * ShadowMargin, 2 * Radius);
             var outline = new RectangleGeometry(new Rect(0, 0, PanelWidth, height), Radius, Radius);
-            board.Clip = settings.Clip = month.Clip = usage.Clip = outline;
+            board.Clip = settings.Clip = usage.Clip = outline;
             glass.Apply(outline, null, ShadowMargin);
         }
 
@@ -760,7 +770,6 @@ namespace Capsule
             boardScroll.MaxHeight = Math.Max(1, height - header.DesiredSize.Height - tabBar.DesiredSize.Height);
             settingsPages.Measure(new Size(PanelWidth, double.PositiveInfinity));
             settingsScroll.MaxHeight = Math.Max(1, height - settingsHeader.DesiredSize.Height - settingsPages.DesiredSize.Height - Pad);
-            month.ConstrainHeight(height);
             usage.ConstrainHeight(height);
         }
 
@@ -1210,11 +1219,6 @@ namespace Capsule
             captureShortcutText.Text = currentCaptureShortcut;
             captureShortcutResult.Text = captureRegistered ? "Registered. Click, then press a new shortcut." : "Shortcut unavailable. Choose another shortcut.";
             captureShortcutResult.Foreground = NotchView.Brush(captureRegistered ? Palette.Green : Palette.Amber);
-            if (ShowingMonth)
-            {
-                month.Visibility = Visibility.Collapsed;
-                if (MonthClosed != null) MonthClosed();
-            }
             if (ShowingUsage)
             {
                 usage.Visibility = Visibility.Collapsed;
@@ -1222,6 +1226,7 @@ namespace Capsule
             }
             board.Visibility = Visibility.Collapsed;
             settings.Visibility = Visibility.Visible;
+            TellMonth();
             ShowSettingsPage("general");
         }
 
@@ -1235,19 +1240,12 @@ namespace Capsule
             secretBox.Clear();
             clientSecretBox.Clear();
             calendarLinkBox.Clear();
-            if (ShowingMonth)
-            {
-                month.Visibility = Visibility.Collapsed;
-                board.Visibility = Visibility.Visible;
-                if (MonthClosed != null) MonthClosed();
-                RaiseResized();
-                return;
-            }
             if (ShowingUsage)
             {
                 usage.Visibility = Visibility.Collapsed;
                 board.Visibility = Visibility.Visible;
                 if (UsageClosed != null) UsageClosed();
+                TellMonth();
                 RaiseResized();
                 return;
             }
@@ -1255,6 +1253,7 @@ namespace Capsule
             ClearWeatherSearch();
             settings.Visibility = Visibility.Collapsed;
             board.Visibility = Visibility.Visible;
+            TellMonth();
             RaiseResized();
         }
 
@@ -1362,7 +1361,7 @@ namespace Capsule
                 : higgsfieldSignedIn
                     ? PillButton("Sign out", delegate { if (HiggsfieldSignOutClicked != null) HiggsfieldSignOutClicked(); })
                     : PillButton("Sign in to Higgsfield", delegate { if (HiggsfieldSignInClicked != null) HiggsfieldSignInClicked(); });
-            higgsfieldResult.Text = higgsfieldStatus != "" ? higgsfieldStatus : higgsfieldSignedIn ? "Signed in. The Higgsfield tile is on the Home tab." : "";
+            higgsfieldResult.Text = higgsfieldStatus != "" ? higgsfieldStatus : higgsfieldSignedIn ? "Signed in. Its switch is under Rings, on the General page." : "";
             higgsfieldResult.Visibility = higgsfieldResult.Text != "" ? Visibility.Visible : Visibility.Collapsed;
             SetConnectionStatus("higgsfield", higgsfieldSignedIn ? "Connected" : "");
             RaiseResized();
@@ -1837,7 +1836,7 @@ namespace Capsule
         }
 
         // The Calendar tile (calendar spec §2): today's events, then tomorrow's under its label, or a hint; the last list
-        // dims when it is old and Google can't be reached, with why. Connected, its month button opens the month page.
+        // dims when it is old and Google can't be reached, with why. Connected, the month is on the tile under it.
         public event Action<string> JoinClicked;   // a meeting's join link
 
         public const long JoinEarlyMs = 10 * 60 * 1000;   // Join shows from ten minutes before a meeting until it ends
@@ -1865,13 +1864,6 @@ namespace Capsule
         {
             var box = new StackPanel();
             var top = new DockPanel { LastChildFill = false };
-            if (t.CanOpenMonth)
-            {
-                Border open = IconButton(CalendarDay.Glyph, "Month", delegate { if (MonthClicked != null) MonthClicked(); });
-                open.Margin = new Thickness(4, -4, -6, 0);
-                DockPanel.SetDock(open, Dock.Right);
-                top.Children.Add(open);
-            }
             TextBlock where = CardView.MakeText("Google", 11.5, Palette.Secondary, FontWeights.Normal);
             DockPanel.SetDock(where, Dock.Right);
             top.Children.Add(where);
@@ -2209,13 +2201,13 @@ namespace Capsule
         public void ShowRings(Config c)
         {
             StackPanel rings = SettingsGroup(ringsBox, "Rings", true);
-            string[] labels = { "Claude", "Codex", "Calendar", "Music", "Focus timer" };
+            string[] labels = { "Claude", "Codex", "Higgsfield", "Calendar", "Music", "Focus timer" };
             for (int i = 0; i < Config.RingNames.Length; i++)
             {
                 string name = Config.RingNames[i];
                 bool on = c.RingOn(name);
                 bool can = !on || c.CanTurnOff(name);
-                rings.Children.Add(SwitchRow(labels[i], on, can, can ? null : "One ring stays on", delegate { if (RingToggled != null) RingToggled(name, !on); }));
+                rings.Children.Add(SwitchRow(labels[i], on, can, !can ? "One ring stays on" : name == "higgsfield" ? "Shows once you sign in under Connections" : null, delegate { if (RingToggled != null) RingToggled(name, !on); }));
             }
             bool renew = c.RenewClaudeSignIn;
             rings.Children.Insert(1, SwitchRow("Renew Claude sign-in in the background", renew, true, null,

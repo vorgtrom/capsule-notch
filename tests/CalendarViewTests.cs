@@ -26,7 +26,8 @@ namespace Capsule
             SettingsCalendarLink();
             SettingsBuiltInClient();
             SettingsKeepTheClientWhenClosed();
-            TheTileOpensTheMonth();
+            TheCalendarTabShowsTheMonth();
+            AnUpdateKeepsTheOpenForm();
             TheMonthPageShowsAMonth();
             TheMonthPageAddsAndTicks();
             TheGlassFollowsTheMonthPage();
@@ -70,38 +71,65 @@ namespace Capsule
             return null;
         }
 
-        static void TheTileOpensTheMonth()
+        // A panel on its Calendar tab, connected, with this month showing.
+        static PanelView OnCalendar(MonthModel m)
         {
             var view = new PanelView();
+            view.Update(Model(TileAt(8, 0)));
+            view.SelectTab("calendar");
+            if (m != null) view.ShowMonth(m);
+            return view;
+        }
+
+        static void TheCalendarTabShowsTheMonth()
+        {
+            var view = new PanelView();
+            int opened = 0, closed = 0;
+            view.MonthOpened += delegate { opened++; view.ShowMonth(MonthSample(true)); };
+            view.MonthClosed += delegate { closed++; };
+            view.Update(Model(TileAt(8, 0)));
+            TestRunner.Check(opened == 0 && !view.ShowingMonth, "on Home, no month is asked for");
+            view.SelectTab("calendar");
+            Lay(view);
+            TestRunner.Check(opened == 1 && view.ShowingMonth && HasText(view, "October 2026") && HasText(view, "Tomorrow"), "the Calendar tab shows the month with the agenda, without another click");
             view.SelectTab("calendar");
             view.Update(Model(TileAt(8, 0)));
-            Lay(view);
-            int clicks = 0;
-            view.MonthClicked += delegate { clicks++; };
-            TestRunner.Check(HasText(view, CalendarGlyph), "a connected Calendar tile has the month button, U+E787");
-            Click(Holder(view, CalendarGlyph));
-            TestRunner.Eq(1, clicks, "which asks for the month page");
+            TestRunner.Check(opened == 1 && closed == 0, "clicking the tab again, or an update, doesn't start the month over");
+            view.SelectTab(PanelView.HomeTab);
+            TestRunner.Check(closed == 1 && !view.ShowingMonth, "another tab lets the month go");
+            view.SelectTab("calendar");
+            view.ShowSettings(false, "", "Ctrl+Alt+N");
+            TestRunner.Check(opened == 2 && closed == 2 && !view.ShowingMonth, "so do the settings");
+            view.ShowBoard();
+            TestRunner.Check(opened == 3 && view.ShowingMonth, "back from them, it is asked for again");
             view.Update(Model(CalendarDay.Tile(new CalendarSnapshot(), CalendarDayTests.At(10, 6, 8, 0), CalendarDayTests.Zone, En)));
             Lay(view);
-            TestRunner.Check(!HasText(view, CalendarGlyph), "not connected, there's no month to open");
+            TestRunner.Check(closed == 3 && !view.ShowingMonth && !HasText(view, "October 2026"), "not connected, there's no month");
+        }
+
+        static void AnUpdateKeepsTheOpenForm()
+        {
+            PanelView view = OnCalendar(MonthSample(true));
+            Lay(view);
+            Click(Holder(view, "+ Add event"));
+            view.Month.TitleBox.Text = "Lunch with Sam";
+            view.Update(Model(TileAt(8, 0)));
+            Lay(view);
+            TestRunner.Check(view.Month.FormOpen && view.Month.TitleBox.Text == "Lunch with Sam", "the panel's own updates keep the form and what was typed");
         }
 
         static void TheMonthPageShowsAMonth()
         {
-            var view = new PanelView();
-            view.SelectTab("calendar");
-            view.Update(Model(TileAt(8, 0)));
-            int closed = 0, back = 0, previous = 0, next = 0, today = 0;
+            PanelView view = OnCalendar(null);
+            int previous = 0, next = 0, today = 0;
             DateTime picked = DateTime.MinValue;
-            view.MonthClosed += delegate { closed++; };
-            view.Month.BackClicked += delegate { back++; };
             view.Month.PreviousClicked += delegate { previous++; };
             view.Month.NextClicked += delegate { next++; };
             view.Month.TodayClicked += delegate { today++; };
             view.Month.DaySelected += delegate(DateTime d) { picked = d; };
             view.ShowMonth(MonthSample(true));
             Lay(view);
-            TestRunner.Check(view.ShowingMonth && HasText(view, "October 2026") && HasText(view, "Sun") && HasText(view, "Tue 6 Oct"), "the month page in the tiles' place: its month, the weekdays, the selected day");
+            TestRunner.Check(view.ShowingMonth && HasText(view, "October 2026") && HasText(view, "Sun") && HasText(view, "Tue 6 Oct"), "the month under the agenda: its month, the weekdays, the selected day");
             TestRunner.Check(Named(view, "2026-09-27") != null && Named(view, "2026-11-07") != null && Named(view, "2026-11-08") == null, "six weeks of days");
             TestRunner.Check(HasText(view, "Night deploy") && HasText(view, "11:00 PM – 1:00 AM") && HasText(view, "Send the invoice") && HasText(view, "Water the plants"), "the day's events and tasks");
             TextBlock allDay = FindText(view, "All day"), task = FindText(view, CalendarDay.TaskTime);
@@ -112,8 +140,6 @@ namespace Capsule
             Click(Named(view, "Next month"));
             Click(Holder(view, "Today"));
             TestRunner.Check(picked == new DateTime(2026, 10, 9) && previous == 1 && next == 1 && today == 1, "a day, ‹, › and Today are handed over");
-            Click(Named(view, "Back"));
-            TestRunner.Check(back == 1 && closed == 1 && !view.ShowingMonth && HasText(view, "Standup"), "← goes back to the tiles");
             view.ShowMonth(MonthSample(false));
             Lay(view);
             TestRunner.Check(!HasText(view, "+ Add event") && HasText(view, CalendarModule.AddNeedsSignIn), "without a sign-in that can add: no Add, and why");
@@ -121,9 +147,7 @@ namespace Capsule
 
         static void TheMonthPageAddsAndTicks()
         {
-            var view = new PanelView();
-            view.Update(Model(TileAt(8, 0)));
-            view.ShowMonth(MonthSample(true));
+            PanelView view = OnCalendar(MonthSample(true));
             Lay(view);
             string[] sent = null;
             string[] task = null;
@@ -173,8 +197,7 @@ namespace Capsule
         // Redrawn in place (the month read, the sign-in known), the page's height changes: the glass and the window follow.
         static void TheGlassFollowsTheMonthPage()
         {
-            var view = new PanelView();
-            view.Update(Model(TileAt(8, 0)));
+            PanelView view = OnCalendar(null);
             int resized = 0;
             view.Resized += delegate { resized++; };
             MonthModel before = MonthSample(true);
@@ -188,9 +211,7 @@ namespace Capsule
         // The user's own events and tasks have a pencil and a bin at the right; a delete asks first, on the row.
         static void RowsCanBeEditedAndDeleted()
         {
-            var view = new PanelView();
-            view.Update(Model(TileAt(8, 0)));
-            view.ShowMonth(MonthSample(true));
+            PanelView view = OnCalendar(MonthSample(true));
             Lay(view);
             string deleted = null, renamed = null;
             string[] edited = null;
@@ -242,8 +263,7 @@ namespace Capsule
 
         static void TheButtonsShowOnHover()
         {
-            var view = new PanelView();
-            view.ShowMonth(MonthSample(true));
+            PanelView view = OnCalendar(MonthSample(true));
             Lay(view);
             FrameworkElement pencil = Named(view, "Edit: Offsite"), bin = Named(view, "Ask to delete: Offsite");
             var row = pencil != null ? VisualTreeHelper.GetParent(pencil) as UIElement : null;
@@ -257,8 +277,7 @@ namespace Capsule
 
         static void ThePageTakesItsKeys()
         {
-            var view = new PanelView();
-            view.ShowMonth(MonthSample(true));
+            PanelView view = OnCalendar(MonthSample(true));
             Lay(view);
             MonthView page = view.Month;
             var picked = new List<DateTime>();
@@ -288,8 +307,7 @@ namespace Capsule
         // A tick or a delete that finishes while the form's own add is with Google leaves the form waiting on it.
         static void ATickLeavesASavingFormOpen()
         {
-            var view = new PanelView();
-            view.ShowMonth(MonthSample(true));
+            PanelView view = OnCalendar(MonthSample(true));
             Lay(view);
             Click(Holder(view, "+ Add event"));
             view.Month.TitleBox.Text = "Lunch with Sam";
