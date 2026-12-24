@@ -693,6 +693,7 @@ namespace Capsule
             PaceNeedsTwoInARow();
             QuietWhenOffOrStale();
             RemembersWhatWasSent();
+            AResetTimeThatWobblesIsOneLimit();
             ResetsOnceOnTheClock();
             ResetsNeedAWarningAndEnabledRing();
             SkipsLateAndMovedResets();
@@ -758,6 +759,21 @@ namespace Capsule
             var t = new SampleStore();
             TestRunner.Eq(0, Feed(t, stale).Count, "a failed check's numbers: nothing");
             TestRunner.Eq(0, t.Samples.Count, "and no sample");
+        }
+
+        // The same reset, given a fraction of a second before or after the minute from one reply to the next.
+        static void AResetTimeThatWobblesIsOneLimit()
+        {
+            var s = new SampleStore();
+            int alerts = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Reading r = R(85, Now + i * Min);
+                r.Windows[0].ResetsAtMs = Reset + (i % 2 == 0 ? -100 : 100);
+                alerts += Feed(s, r).Count;
+            }
+            TestRunner.Eq(1, alerts, "one alert, not one per side of the minute");
+            TestRunner.Eq(s.Samples.Count, s.For("claude", "five_hour", Reset).Count, "and one history for the pace");
         }
 
         static void RemembersWhatWasSent()

@@ -66,10 +66,14 @@ namespace Capsule
             Sent.RemoveWhere(k => { long reset; return long.TryParse(k.Split('|')[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out reset) && reset * 60000 < now - KeepMs; });
         }
 
+        // A reset's nearest minute, which tells one limit window from the next: replies give the same reset a fraction of a
+        // second before or after the minute.
+        public static long Minute(long resetMs) { return (resetMs + 30000) / 60000; }
+
         public List<UsageSample> For(string provider, string window, long resetMs)
         {
-            long minute = resetMs / 60000;
-            return Samples.Where(s => s.Provider == provider && s.Window == window && s.ResetMs / 60000 == minute).OrderBy(s => s.AtMs).ToList();
+            long minute = Minute(resetMs);
+            return Samples.Where(s => s.Provider == provider && s.Window == window && Minute(s.ResetMs) == minute).OrderBy(s => s.AtMs).ToList();
         }
 
         public Dictionary<string, object> ToJson()
@@ -226,7 +230,7 @@ namespace Capsule
             foreach (LimitWindow w in r.Windows)
             {
                 if (w.ResetsAtMs <= 0) continue;
-                string instance = r.Provider + "|" + w.Id + "|" + (w.ResetsAtMs / 60000).ToString(CultureInfo.InvariantCulture);
+                string instance = r.Provider + "|" + w.Id + "|" + SampleStore.Minute(w.ResetsAtMs).ToString(CultureInfo.InvariantCulture);
                 long length = Pace.LengthMs(r.Provider, w);
                 bool day = length > Pace.Day;
                 string name = Owner(r.Provider) + " " + Name(r.Provider, w);
@@ -275,7 +279,7 @@ namespace Capsule
                 LimitWindow window = reading == null ? null : reading.Windows.Find(w => w.Id == parts[1]);
                 // The saved minute identifies the window even when the reading includes seconds.
                 if (window != null && SampleStore.IsFresh(reading, now) && window.Used >= 80 &&
-                    window.ResetsAtMs > now && window.ResetsAtMs / 60000 != minute) continue;
+                    window.ResetsAtMs > now && SampleStore.Minute(window.ResetsAtMs) != minute) continue;
 
                 if (window == null || (parts[0] == "codex" && string.IsNullOrWhiteSpace(window.Label)))
                     window = new LimitWindow { Id = parts[1], Label = "limit" };
