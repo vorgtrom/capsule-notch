@@ -93,10 +93,17 @@ namespace Capsule
                         catch (Exception) { }
                     }
                 }
-                else result.Error = e.Status.ToString();
+                else NoReply(result, e.Status.ToString());
             }
-            catch (Exception e) { result.Error = e.GetType().Name; }
+            catch (Exception e) { NoReply(result, e.GetType().Name); }
             return result;
+        }
+
+        // Also when the connection was lost after the status had arrived: half a reply is none.
+        static void NoReply(HttpResult result, string error)
+        {
+            result.Status = 0;
+            result.Error = error;
         }
 
         static void ReadHeaders(HttpWebResponse response, HttpResult result)
@@ -132,7 +139,10 @@ namespace Capsule
                 int n;
                 while (sb.Length < max && (n = reader.Read(buffer, 0, Math.Min(buffer.Length, max - sb.Length))) > 0) sb.Append(buffer, 0, n);
                 if (sb.Length >= max && reader.Read() >= 0) result.Truncated = true;   // not Peek: on a network stream it can say "no more" while more is on its way
-                return sb.ToString();
+                string body = sb.ToString();
+                // .NET ends a body cut short of its Content-Length without an error. 3: a byte order mark, which isn't in the text.
+                if (!result.Truncated && Files.Utf8.GetByteCount(body) + 3 < response.ContentLength) throw new EndOfStreamException();
+                return body;
             }
         }
     }

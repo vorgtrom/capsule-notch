@@ -725,7 +725,12 @@ namespace Capsule
             try
             {
                 if (signingIn == auth) signingIn = null;
-                if (run != generation) return;   // cancelled, or another sign-in or a sign-out came since
+                if (run != generation)   // cancelled, or another sign-in or a sign-out came since
+                {
+                    // Google may have granted access just then. It is given back, unless that would end a sign-in in use.
+                    if (!t.IsFaulted && t.Result.Ok && signingIn == null && (!signedIn || Project(id) != Project(clientId()))) RevokeLater(auth, t.Result.RefreshToken);
+                    return;
+                }
                 SignInResult r = t.IsFaulted ? new SignInResult { Problem = "Sign-in failed", LogText = "sign-in failed (" + t.Exception.GetBaseException().GetType().Name + ")" } : t.Result;
                 Log.Info("calendar: " + r.LogText);
                 if (!r.Ok)

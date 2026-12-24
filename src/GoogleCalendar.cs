@@ -162,8 +162,16 @@ namespace Capsule
             var request = new CalendarRequest { Method = method, Path = path, Body = body };
             request.Headers["Authorization"] = "Bearer " + accessToken;
             if (body != null) request.Headers["Content-Type"] = "application/json; charset=utf-8";
-            if (Transport != null) return Transport(request);
-            return Http.Send(method, Base + path, request.Headers, body, TimeoutMs);
+            return Limited(Transport != null ? Transport(request) : Http.Send(method, Base + path, request.Headers, body, TimeoutMs));
+        }
+
+        // Google answers a caller that asks too often with 429 or with a 403 that says so: both count as 429 here, so
+        // neither is taken for a sign-in that lacks permission.
+        internal static HttpResult Limited(HttpResult r)
+        {
+            if (r.Status == 403 && r.Body != null && (r.Body.IndexOf("rateLimitExceeded", StringComparison.OrdinalIgnoreCase) >= 0
+                || r.Body.Contains("RATE_LIMIT_EXCEEDED"))) r.Status = 429;
+            return r;
         }
 
         // A calendarList reply's calendars; null when it isn't one. Entries without an id are skipped. The name is the
