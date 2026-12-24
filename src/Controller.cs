@@ -61,6 +61,7 @@ namespace Capsule
         PromptServer promptServer;   // the pipe the hook asks through
         DispatcherTimer tick, screenCheck, openCard, closeCard, codexCheck, promptTick, musicTick, focusTick, clipRead, linkWatchEnd;
         bool refreshHooks = true;
+        string hookProblem;
         bool codexHooksConnected;
         readonly HookHealth claudeHookHealth = new HookHealth();
         readonly TimingCounter tickTime = new TimingCounter("tick"), screenTime = new TimingCounter("screenCheck"),
@@ -646,7 +647,8 @@ namespace Capsule
                 catch (Exception e)
                 {
                     refreshHooks = e is IOException;
-                    Log.Error("hook staging", e);
+                    if (hookProblem != e.Message) Log.Error("hook staging", e);   // tried again every tick: logged once
+                    hookProblem = e.Message;
                 }
             }
             long now = Clock.NowMs();
