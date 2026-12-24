@@ -34,6 +34,7 @@ namespace Capsule
             RenewalTimeoutAndLogging();
             ReadsUsageWhenSignedIn();
             RateLimitKeepsTheReadingAndWaits();
+            ANewSignInEndsTheWait();
             RejectedSignInAsksToSignIn();
             StripsSessionVariablesForTheCli();
             EmptyReplyKeepsTheNumbers();
@@ -419,6 +420,20 @@ namespace Capsule
             int sentBefore = poller.RequestsSent;
             poller.Poll(Exp + 2 * Min);
             TestRunner.Eq(sentBefore, poller.RequestsSent, "no request during the wait");
+        }
+
+        // The pause's note says to sign in again: doing so has to end it.
+        static void ANewSignInEndsTheWait()
+        {
+            string path = Credential("stale-test-token", Exp + 600 * Min);
+            var poller = new ClaudeUsage(path, null) { RenewalDisabled = true };
+            poller.Transport = token => token == "stale-test-token" ? new HttpResult { Status = 429, RetryAfterSeconds = 3587 }
+                : new HttpResult { Status = 200, Body = TestRunner.Fixture("claude-usage.json") };
+            poller.Poll(Exp);
+            File.Copy(Credential("good-test-token", Exp + 600 * Min), path, true);
+            Reading r = poller.Poll(Exp + Min);
+            TestRunner.Eq(2, poller.RequestsSent, "a new sign-in is tried at once, not after the old one's wait");
+            TestRunner.Check(r.Status == "ok" && !r.LastCheckFailed, "and its numbers show");
         }
 
         static void RejectedSignInAsksToSignIn()
