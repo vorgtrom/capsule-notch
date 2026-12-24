@@ -41,7 +41,10 @@ namespace Capsule
 
         public const string Purpose = "Capsule Higgsfield sign-in";
         public static HiggsfieldToken Load(string path) { return FromJson(SecretStore.Load(path, Purpose)); }
-        public static bool Save(string path, HiggsfieldToken t) { return SecretStore.Save(path, t.ToJson(), Purpose, "higgsfield"); }
+        // Signing in or out, and a renewal ending meanwhile, take turns with the file.
+        internal static readonly object FileGate = new object();
+        public static bool Delete(string path) { lock (FileGate) return SecretStore.Delete(path); }
+        public static bool Save(string path, HiggsfieldToken t) { lock (FileGate) return SecretStore.Save(path, t.ToJson(), Purpose, "higgsfield"); }
     }
 
     // The sign-in with Higgsfield's MCP server (OAuth 2.1: the client registers itself, PKCE, a loopback redirect). The
@@ -444,6 +447,8 @@ namespace Capsule
         readonly HiggsfieldMcp mcp;
         readonly object gate = new object();
         Reading current = new Reading { Provider = "higgsfield" };
+        HiggsfieldToken unsaved;   // renewed, but the file couldn't be written: used until it can
+        string unsavedFor;         // the refresh token the file still holds then
 
         public bool LastCheckUnreachable { get; private set; }
 
@@ -461,6 +466,15 @@ namespace Capsule
             LastCheckUnreachable = false;
             HiggsfieldToken token = HiggsfieldToken.Load(tokenPath);
             if (token == null) return Publish(new Reading { Provider = "higgsfield", Status = "none" });
+            if (unsaved != null)
+            {
+                if (token.RefreshToken != unsavedFor) unsaved = null;   // another sign-in since
+                else
+                {
+                    token = unsaved;
+                    if (HiggsfieldToken.Save(tokenPath, token)) unsaved = null;
+                }
+            }
             string problem = "";
             if (token.AccessToken == "" || token.ExpiresAtMs - 60 * 1000 <= now)
             {
@@ -486,6 +500,7 @@ namespace Capsule
                 problem = "Higgsfield sign-in expired. Sign in again in the settings.";
                 return false;
             }
+            string used = token.RefreshToken;
             TokenResult r = auth.Refresh(token, now);
             if (!r.Ok)
             {
@@ -496,12 +511,32 @@ namespace Capsule
             token.AccessToken = r.AccessToken;
             token.ExpiresAtMs = r.ExpiresAtMs;
             if (!string.IsNullOrEmpty(r.RefreshToken)) token.RefreshToken = r.RefreshToken;
-            HiggsfieldToken.Save(tokenPath, token);
+            lock (HiggsfieldToken.FileGate)
+            {
+                if (!SecretStore.Exists(tokenPath)) return false;   // signed out meanwhile
+                HiggsfieldToken saved = HiggsfieldToken.Load(tokenPath);
+                string held = saved == null ? used : saved.RefreshToken;
+                if (held != used && !(unsaved != null && held == unsavedFor))   // another sign-in meanwhile: that one counts
+                {
+                    token.AccessToken = saved.AccessToken;
+                    token.RefreshToken = saved.RefreshToken;
+                    token.ClientId = saved.ClientId;
+                    token.ClientSecret = saved.ClientSecret;
+                    token.ExpiresAtMs = saved.ExpiresAtMs;
+                }
+                else if (HiggsfieldToken.Save(tokenPath, token)) unsaved = null;
+                else
+                {
+                    unsaved = token;
+                    unsavedFor = held;
+                }
+            }
             return true;
         }
 
         Reading Failed(string note)
         {
+            if (!SecretStore.Exists(tokenPath)) return Publish(new Reading { Provider = "higgsfield", Status = "none" });   // signed out during the check
             Reading previous = Current;
             Reading kept = previous.Clone();
             kept.Provider = "higgsfield";
@@ -596,7 +631,7 @@ namespace Capsule
 
         public void SignOut()
         {
-            SecretStore.Delete(tokenPath);
+            HiggsfieldToken.Delete(tokenPath);
             Status = "";
             Raise();
         }
