@@ -38,6 +38,9 @@ namespace Capsule
             AddingAnEventReadsTheMonthAgain();
             AddingATaskAndTickingIt();
             AMonthFromTheLinkIsReadOnly();
+            AFailedPassKeepsTheTasks();
+            AFailedMonthWaitsBeforeTryingAgain();
+            SigningInAgainKeepsTheNewSignIn();
         }
 
         static readonly System.Globalization.CultureInfo En = System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -310,6 +313,68 @@ namespace Capsule
             SettleMonth(rig);
             MonthModel after = rig.Module.Month(2026, 10, new DateTime(2026, 10, 31), CalendarDayTests.At(10, 6, 8, 0), En);
             TestRunner.Check(why == "Google is having trouble (HTTP 503)" && !after.Tasks.First(t => t.Id == "dGFzazU" && t.ListId == GoogleTasksTests.MyTasks).Done, "a tick Google refuses goes back, and says why");
+        }
+
+        // The tile keeps its tasks, as it keeps its events, when a pass can't reach Google.
+        static void AFailedPassKeepsTheTasks()
+        {
+            var rig = MonthRig(FullTokens, new List<CalendarRequest>());
+            rig.Module.Refresh();
+            rig.Settle();
+            int tasks = rig.Module.Snapshot.Tasks.Count;
+            rig.Transport = r => new HttpResult { Status = 0, Error = "Timeout" };
+            rig.Module.Refresh();
+            rig.Settle();
+            TestRunner.Check(tasks > 0 && rig.Module.Snapshot.LastFailed && rig.Module.Snapshot.Events.Count > 0, "a pass that fails keeps the events");
+            TestRunner.Eq(tasks, rig.Module.Snapshot.Tasks.Count, "and the tasks");
+        }
+
+        // An open month page that can't be read isn't asked for again at every tick.
+        static void AFailedMonthWaitsBeforeTryingAgain()
+        {
+            var rig = MonthRig(FullTokens, new List<CalendarRequest>());
+            rig.Module.Refresh();
+            rig.Settle();
+            int asked = 0;
+            rig.Transport = r => { Interlocked.Increment(ref asked); return new HttpResult { Status = 429, RetryAfterSeconds = 120, Body = "{}" }; };
+            rig.Module.OpenMonth(2026, 10, En);
+            SettleMonth(rig);
+            long now = Clock.NowMs();
+            for (int i = 0; i < 5; i++)
+            {
+                rig.Module.Tick(now);
+                SettleMonth(rig);
+            }
+            TestRunner.Eq(1, asked, "a month Google answered 429 for isn't read again by the next ticks");
+            rig.Module.Tick(now + 100 * 1000);
+            SettleMonth(rig);
+            TestRunner.Eq(1, asked, "nor before the time Google asked for");
+            rig.Module.CloseMonth();
+            rig.Module.OpenMonth(2026, 10, En);
+            SettleMonth(rig);
+            TestRunner.Eq(2, asked, "opening the page again tries at once");
+        }
+
+        // Google's revoke ends every token issued to the client's project, the new sign-in's too, so signing in again with
+        // the same project leaves the old token alone.
+        static void SigningInAgainKeepsTheNewSignIn()
+        {
+            foreach (string id in new[] { "123-sample", "123-other", "456-sample" })
+            {
+                var rig = new Rig(true).Working();
+                rig.ClientId = "123-sample";
+                rig.Module.SignedInWith += delegate(string used) { rig.ClientId = used; };
+                SecretStore.Save(rig.TokenPath, "1//old", SecretStore.GoogleTokenPurpose, "calendar");
+                rig.Google.Reply("/revoke", 200, "");
+                rig.Module.SignIn(id, "csecret-sample");
+                rig.Module.LastSignIn.Wait(10000);
+                rig.Settle();
+                if (rig.Module.LastRevoke != null) rig.Module.LastRevoke.Wait(5000);
+                bool revoked;
+                lock (rig.Google.Requests) revoked = rig.Google.Requests.Any(r => r.Path == "/revoke");
+                TestRunner.Eq("1//sample", SecretStore.Load(rig.TokenPath, SecretStore.GoogleTokenPurpose), "signed in again: the new token is kept");
+                TestRunner.Eq(id == "456-sample", revoked, "the old token is revoked only when it is another project's: " + id);
+            }
         }
 
         static void AMonthFromTheLinkIsReadOnly()
