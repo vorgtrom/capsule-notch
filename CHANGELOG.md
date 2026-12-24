@@ -3,7 +3,7 @@
 Each version's notes, newest first. The [Releases page](https://github.com/vorgtrom/capsule-notch/releases) has the
 download for each one. A release takes its notes from its section here.
 
-## Unreleased
+## v1.17.0
 
 - **Share your usage as a picture.** The Usage page has a Share button. It makes a card with your total tokens, longest
   streak, active days, favourite model and the last 26 weeks. Copy it, save it as a PNG, or copy a caption with the link.
@@ -14,7 +14,7 @@ download for each one. A release takes its notes from its section here.
   is closest to running out.
 - **Sign in with Google in one click.** Capsule now comes with its own Google sign-in: click **Sign in with Google** in
   Settings and allow access, with no Google Cloud setup. The calendar link and your own client stay as other ways.
-  Until Google has verified Capsule, its sign-in page warns that the app isn't verified.
+  Until Google has verified Capsule, its sign-in page warns that the app isn't verified, and only 100 people can use it.
 
 ## v1.16.0
 

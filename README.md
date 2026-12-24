@@ -382,14 +382,13 @@ starts, a pill beside the calendar ring shows its title; click it to join.
 |:---:|:---:|
 | <img src="docs/images/calendar-card.png" width="328" alt="The calendar card: the rest of today, with the meeting under way highlighted and a task, then tomorrow's first events and a task"> | <img src="docs/images/month.png" width="340" alt="The Calendar tab: today's and tomorrow's events, then the month's days with coloured dots, today picked, and today's events and tasks with a pencil and a bin on each"> |
 
-There are three ways to connect. The one-click sign-in isn't in a release yet, so use the link or your own client for
-now.
+There are three ways to connect.
 
-**Sign in with Google (one click, coming in a later release).** In Settings, under **Google Calendar**, click **Sign in
+**Sign in with Google (one click, from v1.17.0).** In Settings, under **Google Calendar**, click **Sign in
 with Google**, pick your account and allow access to your events, calendars and tasks. All your calendars show,
 changes come within 5 minutes, and you can add, edit and delete from the [month](#the-month).
-- Until Google finishes reviewing Capsule, it warns that the app isn't verified: click **Advanced**, then **Go to
-  Capsule**. Google also limits an app under review to 100 users; if you hit that, use one of the ways below.
+- Until Google has verified Capsule, it warns that the app isn't verified: click **Advanced**, then **Go to
+  Capsule**. Google also limits an unverified app to 100 users; if you hit that, use one of the ways below.
 - A build from source never has this button.
 
 **The quick way: your calendar's secret link (read-only).**
