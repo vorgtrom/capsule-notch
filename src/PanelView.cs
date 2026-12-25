@@ -792,6 +792,17 @@ namespace Capsule
 
         public void ClearIdea() { ideaBox.Clear(); }
 
+        // An idea's Ask: into the Ask Claude box, after anything half-typed there. You still send it yourself.
+        internal void AskIdea(string text)
+        {
+            SelectTab(HomeTab);
+            askBox.Text = askBox.Text.Trim() == "" ? text : askBox.Text.TrimEnd() + "\n" + text;
+            askBox.Focus();
+            Keyboard.Focus(askBox);
+            askBox.CaretIndex = askBox.Text.Length;
+            askBox.BringIntoView();
+        }
+
         // For a one-line box: a paste of several lines goes in whole, through 'clean', where the box would stop at the first.
         internal static DataObjectPastingEventHandler PasteAs(Func<string, string> clean)
         {
@@ -815,7 +826,7 @@ namespace Capsule
         readonly Dictionary<string, TextBlock> connectionStatus = new Dictionary<string, TextBlock>();
         readonly Dictionary<string, Action<bool>> connectionOpen = new Dictionary<string, Action<bool>>();   // opens or closes a service's setup
         string settingsPage = "general";
-        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "limit_alerts" or "finished_alerts", and its new state
+        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "limit_alerts", "unused_alerts" or "finished_alerts", and its new state
         public Func<bool> AutostartOn = () => false;
         public string SettingsPage { get { return settingsPage; } }
         readonly System.Collections.Generic.List<TextBlock> settingsLabels = new System.Collections.Generic.List<TextBlock>();
@@ -1984,7 +1995,19 @@ namespace Capsule
             var line = new Grid { Margin = new Thickness(0, 2, 0, 2), Background = Brushes.Transparent };
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             line.Children.Add(CardView.MakeText(row.Text, 12.5, Palette.Text, FontWeights.Normal));
+            bool asks;
+            if (wanted.TryGetValue(askTile, out asks) && asks)   // the Ask box goes with the Claude ring
+            {
+                string idea = row.Text;
+                Border ask = LinkButton("Ask", delegate { AskIdea(idea); });
+                ask.ToolTip = "Put it in the Ask Claude box";
+                ask.Margin = new Thickness(6, 0, 0, 0);
+                ask.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(ask, 2);
+                line.Children.Add(ask);
+            }
             string mark = "", color = Palette.Secondary;
             if (row.State == IdeaRow.Saving) mark = "saving…";
             else if (row.State == IdeaRow.Waiting) { mark = "waiting"; color = Palette.Amber; }
@@ -2224,6 +2247,8 @@ namespace Capsule
             capsule.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
             bool alerts = c.LimitAlerts;
             capsule.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
+            bool unused = c.UnusedAlerts;
+            capsule.Children.Add(SwitchRow("Remind me of an unused weekly limit", unused, true, "A day before it resets, if less than half is used", delegate { if (OptionToggled != null) OptionToggled("unused_alerts", !unused); }));
             bool finished = c.FinishedAlerts;
             capsule.Children.Add(SwitchRow("Notify when long turns finish", finished, true, null, delegate { if (OptionToggled != null) OptionToggled("finished_alerts", !finished); }));
             bool device = c.DeviceLight;

@@ -256,6 +256,23 @@ namespace Capsule
             return messages;
         }
 
+        // The reminder that most of a weekly (or longer) limit is about to go unused, once per window, or null. A day ahead,
+        // since the 5-hour limit keeps the rest from being used in one go. Not for one model's weekly limit: the main one
+        // says it.
+        internal static string Unused(SampleStore store, Reading r, bool enabled, long now, CultureInfo culture)
+        {
+            if (!enabled || !SampleStore.IsFresh(r, now)) return null;
+            foreach (LimitWindow w in r.Windows)
+            {
+                if (Pace.LengthMs(r.Provider, w) <= Pace.Day || w.Id.StartsWith("seven_day_", StringComparison.Ordinal)) continue;
+                if (w.Used >= 50 || w.ResetsAtMs <= now || w.ResetsAtMs - now > Pace.Day) continue;
+                if (!store.Sent.Add(r.Provider + "|" + w.Id + "|" + SampleStore.Minute(w.ResetsAtMs).ToString(CultureInfo.InvariantCulture) + "|unused")) continue;
+                return Owner(r.Provider) + " " + Name(r.Provider, w) + " still has " + (int)Math.Floor(100 - w.Used) + "% left. It resets " +
+                    Pace.When(w.ResetsAtMs, true, culture) + ", in " + Gap(w.ResetsAtMs - now) + ".";
+            }
+            return null;
+        }
+
         internal static List<string> Resets(SampleStore store, Func<string, Reading> current, bool enabled,
             Func<string, bool> ringOn, long now)
         {

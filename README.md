@@ -358,6 +358,10 @@ Windows notifications from Capsule's tray icon, each once per limit window. Clic
 
 Untick **Limit alerts** in the menu to turn them off. While you focus, they wait for your break.
 
+Turn on **Remind me of an unused weekly limit** in Settings to hear once when a weekly limit resets within a day and less
+than half of it is used: "Claude's weekly limit still has 62% left. It resets Sat 12:00 AM, in 8 hr." Click it for your
+saved ideas; **Ask** puts one in the Ask Claude box. Capsule never sends it for you. The switch starts off.
+
 Turn on **Notify when long turns finish** in the menu to get a notice when a Claude Code or Codex turn takes at
 least five minutes. Click it to open the panel. The switch starts off. During Focus, or while the app that ran it is in
 front, Capsule skips the notice.
