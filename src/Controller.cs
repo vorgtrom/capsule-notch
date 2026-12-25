@@ -1245,7 +1245,8 @@ namespace Capsule
             Guard("unused reminder", delegate
             {
                 OpenPanel(false);
-                if (ideas.Tile().Rows.Count > 0) panel.View.SelectTab("ideas");
+                IdeasTile saved = ideas.Tile();   // connected but empty: Notion is only read once the panel opens
+                if (saved.Configured || saved.Rows.Count > 0) panel.View.SelectTab("ideas");
             });
         }
 

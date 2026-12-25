@@ -143,8 +143,9 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
   recordings and screenshots, so your prompts and project names don't show on a call. The rings stay visible.
 
 **Settings (⚙ in the panel)** has three pages:
-- **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Limit alerts, Notify when long
-  turns finish, Clipboard history), which tab the panel opens on, the rings, and the focus lengths.
+- **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Limit alerts, Remind me of an
+  unused weekly limit, Notify when long turns finish, Clipboard history), which tab the panel opens on, the rings, and
+  the focus lengths.
 - **Connections:** Google Calendar, Weather, GitHub checks and Ideas → Notion, one line each with how it stands
   ("Off", your city, "Connected"). Click one to set it up.
 - **Keys:** the shortcuts for the panel and Ideas, Capture, and Mute microphone.
