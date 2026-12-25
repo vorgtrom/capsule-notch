@@ -680,6 +680,7 @@ namespace Capsule
             view.Update(Sample(1));
             Lay(view);
             TextBox box = view.AskBox;
+            TestRunner.Check(box.AcceptsReturn, "the Ask box takes new lines: Shift+Enter, and every line of a paste");
             TestRunner.Check(Contains(view, box) && box.MaxLength == PanelView.AskMaxChars, "the panel has the Ask Claude box, cut at the app's limit");
             box.Text = "half-typed";
             view.Update(Sample(4));

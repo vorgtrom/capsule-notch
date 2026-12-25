@@ -220,7 +220,7 @@ namespace Capsule
             ideaHint.VerticalAlignment = VerticalAlignment.Center;
             Plain(ideaBox);
             ideaBox.MaxLength = IdeasModule.MaxChars;
-            DataObject.AddPastingHandler(ideaBox, OnIdeaPasting);
+            DataObject.AddPastingHandler(ideaBox, PasteAs(IdeasModule.Clean));
             ideaBox.TextChanged += delegate { ideaHint.Visibility = ideaBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
             ideaBox.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
@@ -282,6 +282,7 @@ namespace Capsule
             Plain(askBox);
             askBox.MaxLength = AskMaxChars;
             askBox.TextWrapping = TextWrapping.Wrap;
+            askBox.AcceptsReturn = true;   // without it a paste stops at its first line
             askBox.MaxHeight = 120;
             askBox.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             System.Windows.Automation.AutomationProperties.SetName(askBox, "Ask Claude");
@@ -791,14 +792,16 @@ namespace Capsule
 
         public void ClearIdea() { ideaBox.Clear(); }
 
-        // A single-line TextBox cuts a paste off at its first line break, which would silently drop the rest of a pasted
-        // paragraph: the lines are joined into one first, the way an idea's lines are joined when it is queued.
-        static void OnIdeaPasting(object sender, DataObjectPastingEventArgs e)
+        // For a one-line box: a paste of several lines goes in whole, through 'clean', where the box would stop at the first.
+        internal static DataObjectPastingEventHandler PasteAs(Func<string, string> clean)
         {
-            string text = e.DataObject.GetDataPresent(DataFormats.UnicodeText) ? e.DataObject.GetData(DataFormats.UnicodeText) as string : null;
-            if (text == null || text.IndexOfAny(new[] { '\r', '\n' }) < 0) return;   // not text, or already one line: left as it is
-            e.DataObject = new DataObject(DataFormats.UnicodeText, IdeasModule.Clean(text));
-            e.FormatToApply = DataFormats.UnicodeText;
+            return delegate(object sender, DataObjectPastingEventArgs e)
+            {
+                string text = e.DataObject.GetDataPresent(DataFormats.UnicodeText) ? e.DataObject.GetData(DataFormats.UnicodeText) as string : null;
+                if (text == null || text.IndexOfAny(new[] { '\r', '\n' }) < 0) return;   // not text, or already one line: left as it is
+                e.DataObject = new DataObject(DataFormats.UnicodeText, clean(text));
+                e.FormatToApply = DataFormats.UnicodeText;
+            };
         }
 
         // ---- Settings ----

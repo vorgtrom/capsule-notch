@@ -60,6 +60,7 @@ namespace Capsule
                 if (model != null) model.OtherText = PromptCardModel.Typed(otherBox.Text);   // a redraw (a new DPI) keeps what was typed
                 Raise(PromptAction.Typed(otherBox.Text, Target));
             };
+            DataObject.AddPastingHandler(otherBox, PanelView.PasteAs(PromptCardModel.Typed));
             otherBox.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key == Key.Enter && EnterPressed()) e.Handled = true;
