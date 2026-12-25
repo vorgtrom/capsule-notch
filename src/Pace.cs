@@ -88,12 +88,12 @@ namespace Capsule
         public static SampleStore Load(string path)
         {
             var s = new SampleStore();
-            string text = Files.ReadText(path);
+            string text = Files.ReadSaved(path);
             if (text == null) return s;
             object o = Json.TryParse(text);
             if (Json.Num(Json.Get(o, "version")) != 1)
             {
-                try { string bad = path + ".bad"; if (File.Exists(bad)) File.Delete(bad); File.Move(path, bad); } catch (Exception) { }
+                Files.SetAside(path);
                 Log.Info("Usage samples were damaged; starting again");
                 return s;
             }

@@ -61,10 +61,12 @@ namespace Capsule
         public static Config Load(string path)
         {
             var c = new Config();
-            var o = Json.Obj(Json.TryParse(Files.ReadText(path)));
+            string text = Files.ReadSaved(path);
+            var o = Json.Obj(Json.TryParse(text));
             if (o == null)
             {
-                c.ClipboardHistory = System.IO.File.Exists(path);
+                if (text != null) Files.SetAside(path);
+                if (text != null || System.IO.File.Exists(path)) Log.Info("The settings couldn't be read; starting with the defaults");
                 return c;
             }
             string edge = Json.Str(Json.Get(o, "edge"));

@@ -107,7 +107,7 @@ namespace Capsule
         public static Dictionary<string, Reading> Load(string path)
         {
             var result = new Dictionary<string, Reading>();
-            foreach (object item in Json.Arr(Json.TryParse(Files.ReadText(path))) ?? new object[0])
+            foreach (object item in Json.Arr(Json.TryParse(Files.ReadSaved(path))) ?? new object[0])
             {
                 Reading r = Reading.FromJson(item);
                 if (r != null && r.Provider != "") result[r.Provider] = r;
