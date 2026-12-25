@@ -118,6 +118,19 @@ namespace Capsule
                 fakeNow += window + 100;
                 Release(allow);
                 TestRunner.Eq(0, got.Count, "pressed inside the window, released after it: nothing fires");
+
+                // Capsule was busy: a press made before the request came up is only handled once its window has passed.
+                view = new CardView();
+                view.ShowPrompt(PromptCardModel.From(Held("Bash", "{\"command\":\"rm d\"}", 6), 1, 60000), true);
+                got = ActionsOf(view);
+                fakeNow += window + 200;
+                allow = ButtonFor(view, "Allow once");
+                allow.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount - (int)window - 300, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                Release(allow);
+                TestRunner.Eq(0, got.Count, "a press made before the request came up, handled late: nothing fires");
+                allow.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                Release(allow);
+                TestRunner.Eq("allow", string.Join(", ", got), "one made now does");
             }
             finally { step = 10000; }
         }
@@ -424,7 +437,7 @@ namespace Capsule
 
         static void Click(UIElement element)
         {
-            element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
+            element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
             element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
         }
 
@@ -651,7 +664,7 @@ namespace Capsule
 
         static void Press(UIElement element, int clickCount)
         {
-            var e = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent };
+            var e = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent };
             System.Reflection.PropertyInfo count = typeof(MouseButtonEventArgs).GetProperty("ClickCount");
             count.GetSetMethod(true).Invoke(e, new object[] { clickCount });
             element.RaiseEvent(e);

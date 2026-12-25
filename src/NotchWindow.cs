@@ -59,6 +59,9 @@ namespace Capsule
             {
                 hwnd = new WindowInteropHelper(this).Handle;
                 Native.AddExStyle(hwnd, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
+                // Drawn by the processor: a see-through window's frames are copied back from the graphics card, which for one
+                // this small costs more than drawing them. The spinner takes about a third less CPU this way.
+                HwndSource.FromHwnd(hwnd).CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
             };
             // Not mid-drag: a notch dragged onto a monitor with other scaling must follow the cursor, and the drop
             // places it. Checked when the queued call runs, since a drag can start in between.

@@ -91,7 +91,13 @@ namespace Capsule
         // False for the first PressDelayMs after a request was first drawn: a click aimed at the request that was on the
         // card a moment ago must not land on this one, which the user hasn't seen. Drawing the same request again (its
         // countdown, typing, another step) doesn't start the window again; another request, or one drawn after Clear, does.
-        bool Settled { get { return model != null && Clock() - drawnAt >= PressDelayMs; } }
+        // Judged by when the press was made (its input time stamp), not when it is handled: while Capsule is busy a press waits
+        // in the queue, and one made before the request came up could otherwise be handled after its window has passed.
+        bool SettledAt(int timestamp)
+        {
+            int waited = Math.Max(0, unchecked(Environment.TickCount - timestamp));
+            return model != null && Clock() - waited - drawnAt >= PressDelayMs;
+        }
 
         public void Show(PromptCardModel m)
         {
@@ -641,7 +647,7 @@ namespace Capsule
             {
                 if (e.ChangedButton != MouseButton.Left) return;
                 // The second press of a double click, or any press while the request is new on the card: not a click on it.
-                if (e.ClickCount > 1 || !Settled)
+                if (e.ClickCount > 1 || !SettledAt(e.Timestamp))
                 {
                     down = false;
                     return;
@@ -664,7 +670,7 @@ namespace Capsule
             {
                 if (e.Key != Key.Enter || !b.IsKeyboardFocused) return;
                 e.Handled = true;
-                if (ActivatesButton(e.Key, e.IsRepeat, Settled)) click();
+                if (ActivatesButton(e.Key, e.IsRepeat, SettledAt(e.Timestamp))) click();
             };
             return b;
         }
