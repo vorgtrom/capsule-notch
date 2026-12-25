@@ -66,6 +66,10 @@ namespace Capsule
             TestRunner.Check(!b.Active, "a stopped timer stays stopped");
             var none = new FocusTimer();
             TestRunner.Check(none.Restore(null, Now) == null && !none.Active, "no file: nothing to pick up");
+            none.Restore(Json.Obj(Json.Parse("{\"paused\":true,\"phase\":\"Focus\",\"round\":1,\"left\":2940000}")), Now);
+            TestRunner.Check(none.Paused, "paused with 49 minutes left, then the length set to 25: still there after a restart");
+            none.Restore(Json.Obj(Json.Parse("{\"paused\":true,\"phase\":\"Focus\",\"round\":1,\"left\":999999999}")), Now);
+            TestRunner.Check(!none.Active, "more left than any length allows: let go");
             TestRunner.Check(none.Restore(Json.Obj(Json.Parse("{\"running\":true,\"phase\":\"Focus\",\"round\":9,\"ends_at\":1}")), Now) == null && !none.Active, "a round out of range is let go");
             TestRunner.Check(none.Restore(Json.Obj(Json.Parse("{\"running\":true,\"phase\":\"Nap\",\"round\":1,\"ends_at\":1}")), Now) == null && !none.Active, "so is a part it doesn't know");
         }
