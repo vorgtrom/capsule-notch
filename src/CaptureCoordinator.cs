@@ -115,7 +115,9 @@ namespace Capsule
                 if (PinOnly) { if (Pin != null) Pin(result.Image, request.Area); return; }
                 if (QrOnly)
                 {
-                    List<QrReader.Code> codes = ReadQr(result.Image);
+                    CaptureFrame image = result.Image;
+                    List<QrReader.Code> codes = await Task.Run(() => ReadQr(image));   // a big screen takes a moment
+                    source.Token.ThrowIfCancellationRequested();
                     if (codes.Count == 0 && request != null && request.WholeScreen)
                     {
                         // Nothing on the whole screen: drag over the code instead.
@@ -128,7 +130,9 @@ namespace Capsule
                         result = await Capture(area, source.Token);
                         source.Token.ThrowIfCancellationRequested();
                         RestoreVisibility();
-                        codes = ReadQr(result.Image);
+                        CaptureFrame part = result.Image;
+                        codes = await Task.Run(() => ReadQr(part));
+                        source.Token.ThrowIfCancellationRequested();
                     }
                     if (codes.Count == 0) { ShowError("No QR code found there. Try dragging over just the code."); return; }
                     var contents = new List<QrContent>();

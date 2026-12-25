@@ -77,15 +77,20 @@ namespace Capsule
 
         sealed class Finder { public double X, Y, Module; public int Seen; }
 
+        // How long matching corner squares may take: a screen full of things that look like them gives every three of them
+        // to try, which could take minutes. What was found by then is kept.
+        internal static int BudgetMs = 3000;
+
         static List<Code> ReadAll(bool[] dark, int w, int h)
         {
             var finders = FindFinders(dark, w, h);
             var codes = new List<Code>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var used = new HashSet<Finder>();
             // Every three squares that make a right-angled corner, the closest-fitting first.
             var triples = new List<KeyValuePair<double, Finder[]>>();
             for (int a = 0; a < finders.Count; a++)
-                for (int b = a + 1; b < finders.Count; b++)
+                for (int b = a + 1; b < finders.Count && clock.ElapsedMilliseconds < BudgetMs; b++)
                     for (int c = b + 1; c < finders.Count; c++)
                     {
                         Finder[] t = Corner(finders[a], finders[b], finders[c]);
@@ -94,6 +99,7 @@ namespace Capsule
             triples.Sort((p, q) => p.Key.CompareTo(q.Key));
             foreach (var pair in triples)
             {
+                if (clock.ElapsedMilliseconds >= BudgetMs) break;
                 Finder[] t = pair.Value;
                 if (used.Contains(t[0]) || used.Contains(t[1]) || used.Contains(t[2])) continue;
                 Code code = Decode(dark, w, h, t[0], t[1], t[2]);

@@ -27,7 +27,28 @@ namespace Capsule
             QrReader.Code pay = screen.Find(c => c.Text.StartsWith("https"));
             TestRunner.Check(pay != null && pay.Left > 500 && pay.Top > 40 && pay.Right < 700, "and where each one is");
             TestRunner.Eq(0, QrReader.Read(new CaptureFrame(200, 100, Blank(200, 100))).Count, "nothing on a blank screen");
+            ManySquaresDontTakeForever();
             Contents();
+        }
+
+        // 240 things that look like a code's corner: trying every three of them took 21 seconds.
+        static void ManySquaresDontTakeForever()
+        {
+            const int W = 1920, H = 1080;
+            byte[] p = Blank(W, H);
+            for (int n = 0; n < 240; n++)
+                for (int y = 0; y < 28; y++)
+                    for (int x = 0; x < 28; x++)
+                    {
+                        int ring = Math.Min(Math.Min(x, 27 - x), Math.Min(y, 27 - y)) / 4, at = ((n / 20 * 80 + 20 + y) * W + n % 20 * 90 + 20 + x) * 4;
+                        if (ring != 1) p[at] = p[at + 1] = p[at + 2] = 0;
+                    }
+            int budget = QrReader.BudgetMs;
+            QrReader.BudgetMs = 300;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try { QrReader.Read(new CaptureFrame(W, H, p)); }
+            finally { QrReader.BudgetMs = budget; }
+            TestRunner.Check(clock.ElapsedMilliseconds < 5000, "a screen full of corner-like squares is given up on in time: " + clock.ElapsedMilliseconds + " ms");
         }
 
         static void Reads(string file, string expected)
