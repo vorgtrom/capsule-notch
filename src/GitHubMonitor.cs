@@ -191,6 +191,7 @@ namespace Capsule
                     RetryAt = Math.Max(Math.Min(reset, DateTimeOffset.MaxValue.ToUnixTimeSeconds()) * 1000, now + Math.Max(IntervalMs, retryMs)),
                 };
             }
+            if (response.Status == 301) return new Page { Error = "This repository has moved. Enter its new name in Settings." };
             if (response.Status == 401 || response.Status == 403 || response.Status == 404 || response.Status == 410 || response.Status == 451)
                 return new Page { Error = "GitHub cannot provide public access to this repository or its Actions runs." };
             if (response.Status == 0) return new Page { Error = "Couldn't reach GitHub. Capsule will retry later." };

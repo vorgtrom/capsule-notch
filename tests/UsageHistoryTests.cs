@@ -78,6 +78,8 @@ namespace Capsule
             ReReadsAShrunkLogWithoutDoubleCounting();
             IgnoresOldCopiesAfterTheBackfill();
             ReadsWithinItsBudget();
+            CatchingUpInPiecesCountsEverything();
+            ALockedFileIsntReplacedUnread();
             ForgetsDeletedLogs();
             SavesAndReloads();
             RenamesADamagedFile();
@@ -213,6 +215,55 @@ namespace Capsule
             var single = new UsageStore();
             UsageScanner.Scan(single, one.Logs(), Now, 300);
             TestRunner.Check(!single.BackfillDone, "the budget running out inside the last log doesn't finish the backfill");
+        }
+
+        // Back after a week away, with more new log than one scan may read: what the next scans read is new too, not copies
+        // from a resumed chat.
+        static void CatchingUpInPiecesCountsEverything()
+        {
+            Setup s = Make();
+            var store = new UsageStore();
+            long weekAgo = Now - 7L * 24 * 3600 * 1000;
+            UsageScanner.Scan(store, s.Logs(), weekAgo, UsageScanner.BudgetBytes);
+            TestRunner.Check(store.BackfillDone, "caught up a week ago");
+            var text = new System.Text.StringBuilder();
+            string at = Clock.FromMs(Now - 5L * 24 * 3600 * 1000).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            for (int i = 0; i < 12000; i++) text.Append(Reply("away" + i, at, 1)).Append('\n');
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(s.ClaudeLog), "session-two.jsonl"), text.ToString());
+            var whole = store.Clone();
+            UsageScanner.Scan(whole, s.Logs(), Now, UsageScanner.BudgetBytes);
+            for (int i = 0; i < 40; i++) UsageScanner.Scan(store, s.Logs(), Now + i, 300);
+            string day = UsageScanner.Day(Now - 5L * 24 * 3600 * 1000);
+            Func<UsageStore, long> total = x => x.Get(day, "claude-haiku-4-5")[0];
+            TestRunner.Check(total(whole) > 0, "one big scan counts the days away");
+            TestRunner.Eq(total(whole), total(store), "and so do many small ones");
+        }
+
+        // A file another program holds (a virus scan, a backup) reads as nothing: it must not be taken for a missing one
+        // and then written over.
+        static void ALockedFileIsntReplacedUnread()
+        {
+            string dir = TestRunner.NewTempDir(), samples = Path.Combine(dir, "usage-samples.json"), config = Path.Combine(dir, "config.json");
+            var s = new SampleStore();
+            s.Sent.Add("claude|five_hour|1|80");
+            s.Save(samples);
+            string old = File.ReadAllText(samples);
+            SampleStore blind;
+            using (new FileStream(samples, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) blind = SampleStore.Load(samples);
+            blind.Save(samples);
+            TestRunner.Check(File.Exists(samples + ".bad") && File.ReadAllText(samples + ".bad") == old, "a file that couldn't be read is kept beside the new one");
+
+            new Config { FirstRunDone = true, HideFromCapture = true, ClipboardHistory = false, NotionDatabase = "db-sample" }.Save(config);
+            var held = new FileStream(config, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            System.Threading.Tasks.Task.Run(() => { System.Threading.Thread.Sleep(80); held.Dispose(); });
+            Config brief = Config.Load(config);
+            TestRunner.Check(brief.NotionDatabase == "db-sample" && brief.HideFromCapture, "a brief lock is waited out: the settings load");
+            held.Dispose();
+            using (new FileStream(config, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                TestRunner.Check(!Config.Load(config).ClipboardHistory, "settings that can't be read don't turn the clipboard history on");
+            File.WriteAllText(config, "{\"notion_database\": \"db-sam");
+            TestRunner.Check(!Config.Load(config).ClipboardHistory, "nor do damaged ones");
+            TestRunner.Check(File.Exists(config + ".bad") && File.ReadAllText(config + ".bad").Contains("db-sam"), "which are set aside, not lost");
         }
 
         static string CodexTurn(string at, int input, int output)
@@ -693,6 +744,7 @@ namespace Capsule
             PaceNeedsTwoInARow();
             QuietWhenOffOrStale();
             RemembersWhatWasSent();
+            AResetTimeThatWobblesIsOneLimit();
             ResetsOnceOnTheClock();
             ResetsNeedAWarningAndEnabledRing();
             SkipsLateAndMovedResets();
@@ -758,6 +810,21 @@ namespace Capsule
             var t = new SampleStore();
             TestRunner.Eq(0, Feed(t, stale).Count, "a failed check's numbers: nothing");
             TestRunner.Eq(0, t.Samples.Count, "and no sample");
+        }
+
+        // The same reset, given a fraction of a second before or after the minute from one reply to the next.
+        static void AResetTimeThatWobblesIsOneLimit()
+        {
+            var s = new SampleStore();
+            int alerts = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Reading r = R(85, Now + i * Min);
+                r.Windows[0].ResetsAtMs = Reset + (i % 2 == 0 ? -100 : 100);
+                alerts += Feed(s, r).Count;
+            }
+            TestRunner.Eq(1, alerts, "one alert, not one per side of the minute");
+            TestRunner.Eq(s.Samples.Count, s.For("claude", "five_hour", Reset).Count, "and one history for the pace");
         }
 
         static void RemembersWhatWasSent()

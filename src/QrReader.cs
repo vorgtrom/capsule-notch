@@ -77,23 +77,31 @@ namespace Capsule
 
         sealed class Finder { public double X, Y, Module; public int Seen; }
 
+        // How long matching the corner squares may take, and then trying the matches: a screen full of things that look like
+        // them gives every three of them to try, which could take minutes. What was found by then is kept.
+        internal static int BudgetMs = 3000;
+
         static List<Code> ReadAll(bool[] dark, int w, int h)
         {
             var finders = FindFinders(dark, w, h);
             var codes = new List<Code>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var used = new HashSet<Finder>();
-            // Every three squares that make a right-angled corner, the closest-fitting first.
+            // Every three squares that make a right-angled corner, the closest together first: on a sheet of codes those are
+            // one code's own, and the wider ones mix squares of several.
             var triples = new List<KeyValuePair<double, Finder[]>>();
             for (int a = 0; a < finders.Count; a++)
-                for (int b = a + 1; b < finders.Count; b++)
+                for (int b = a + 1; b < finders.Count && clock.ElapsedMilliseconds < BudgetMs; b++)
                     for (int c = b + 1; c < finders.Count; c++)
                     {
                         Finder[] t = Corner(finders[a], finders[b], finders[c]);
-                        if (t != null) triples.Add(new KeyValuePair<double, Finder[]>(Fit(t), t));
+                        if (t != null) triples.Add(new KeyValuePair<double, Finder[]>(Dist(t[0], t[1]) + Dist(t[0], t[2]), t));
                     }
             triples.Sort((p, q) => p.Key.CompareTo(q.Key));
+            clock.Restart();
             foreach (var pair in triples)
             {
+                if (clock.ElapsedMilliseconds >= BudgetMs) break;
                 Finder[] t = pair.Value;
                 if (used.Contains(t[0]) || used.Contains(t[1]) || used.Contains(t[2])) continue;
                 Code code = Decode(dark, w, h, t[0], t[1], t[2]);
@@ -206,12 +214,6 @@ namespace Capsule
             if ((d1 + d2) / 2 / m < 12) return null;   // a version 1 code's squares sit 14 modules apart
             double cross = (p.X - tl.X) * (q.Y - tl.Y) - (p.Y - tl.Y) * (q.X - tl.X);
             return cross > 0 ? new[] { tl, p, q } : new[] { tl, q, p };
-        }
-
-        static double Fit(Finder[] t)
-        {
-            double d1 = Dist(t[0], t[1]), d2 = Dist(t[0], t[2]);
-            return Math.Abs(d1 - d2) / Math.Max(d1, d2);
         }
 
         static double Dist(Finder a, Finder b) { return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)); }

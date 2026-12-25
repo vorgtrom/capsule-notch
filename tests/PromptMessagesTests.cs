@@ -30,6 +30,24 @@ namespace Capsule
             IncompleteApprovalsPassEvenAfterAnAllowReply();
             CommandsAreCompleteAtTheBoundary();
             HiddenCommandsAndScopesStayWithClaude();
+            LeavingTheSandboxStaysWithClaude();
+        }
+
+        // Claude Code's Bash and PowerShell tools take dangerouslyDisableSandbox. The card shows only the command, so a
+        // request to run it outside the sandbox is answered in Claude, which says so.
+        static void LeavingTheSandboxStaysWithClaude()
+        {
+            foreach (string tool in new[] { "Bash", "PowerShell" })
+            {
+                Dictionary<string, object> root = Input(Bash);
+                root["tool_name"] = tool;
+                var input = new Dictionary<string, object> { { "command", "npm test" }, { "dangerouslyDisableSandbox", true } };
+                root["tool_input"] = input;
+                TestRunner.Check(PromptRequest.FromHookInput(root, 1000) == null, tool + ": a command leaving the sandbox does not reach Capsule");
+                TestRunner.Eq("", HookReply.Output(PromptReply.Allowing(), root), tool + ": and a reply cannot approve it");
+                input["dangerouslyDisableSandbox"] = false;
+                TestRunner.Check(PromptRequest.FromHookInput(root, 1000) != null, tool + ": one that stays inside does");
+            }
         }
 
         static void HiddenCommandsAndScopesStayWithClaude()

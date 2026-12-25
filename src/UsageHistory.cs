@@ -181,17 +181,11 @@ namespace Capsule
         // .bad (replacing an older one) so the history starts over instead of failing every time.
         public static UsageStore Load(string path)
         {
-            string text = Capsule.Files.ReadText(path);
+            string text = Capsule.Files.ReadSaved(path);
             if (text == null) return new UsageStore();
             UsageStore s = FromJson(text);
             if (s != null) return s;
-            try
-            {
-                string bad = path + ".bad";
-                if (File.Exists(bad)) File.Delete(bad);
-                File.Move(path, bad);
-            }
-            catch (Exception) { }
+            Capsule.Files.SetAside(path);
             Log.Info("Usage history was damaged; counting again");
             return new UsageStore();
         }
@@ -399,6 +393,8 @@ namespace Capsule
                 state.BackfillDone = true;
                 changed = true;
             }
+            // Out of budget: the next scan goes on from here, and what it reads is as new as if this one had read it.
+            if (budgetHit) return;
             if (state.BackfillDone)
                 foreach (string old in seen.Where(p => at(p.Value) < now - (IsCodexKey(p.Key) ? CodexSeenKeepMs : SeenKeepMs)).Select(p => p.Key).ToList())
                     seen.Remove(old);

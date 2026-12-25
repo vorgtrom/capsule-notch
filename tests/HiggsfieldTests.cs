@@ -24,6 +24,62 @@ namespace Capsule
             KeepsTheTokenEncrypted();
             RenewsAnExpiredToken();
             SignedOutHasNothingToShow();
+            SigningOutDuringARenewalSticks();
+            ASignInDuringARenewalIsKept();
+            ARenewedTokenThatCouldntBeSavedIsStillUsed();
+        }
+
+        static HiggsfieldAuth Renewing(Action meanwhile, List<string> sent)
+        {
+            return new HiggsfieldAuth
+            {
+                PostForm = delegate(string url, string body)
+                {
+                    sent.Add(body);
+                    if (meanwhile != null) meanwhile();
+                    return new HttpResult { Status = 200, Body = "{\"access_token\":\"new" + sent.Count + "\",\"refresh_token\":\"r" + (sent.Count + 1) + "\",\"expires_in\":3600}" };
+                }
+            };
+        }
+
+        static string Expired()
+        {
+            string path = Path.Combine(TestRunner.NewTempDir(), "hf.bin");
+            HiggsfieldToken.Save(path, new HiggsfieldToken { AccessToken = "old", RefreshToken = "r1", ClientId = "cid", ExpiresAtMs = Now - 1000 });
+            return path;
+        }
+
+        static void SigningOutDuringARenewalSticks()
+        {
+            string path = Expired();
+            var usage = new HiggsfieldUsage(path, Renewing(delegate { HiggsfieldToken.Delete(path); }, new List<string>()), new HiggsfieldMcp { Transport = new FakeServer().Handle });
+            Reading r = usage.Poll(Now);
+            TestRunner.Check(!File.Exists(path), "signed out while the token was renewed: it isn't written back");
+            TestRunner.Eq("none", r.Status, "and there is nothing to show");
+        }
+
+        static void ASignInDuringARenewalIsKept()
+        {
+            string path = Expired();
+            var server = new FakeServer();
+            Action signIn = delegate { HiggsfieldToken.Save(path, new HiggsfieldToken { AccessToken = "other", RefreshToken = "other-r", ClientId = "cid2", ExpiresAtMs = Now + 3600000 }); };
+            new HiggsfieldUsage(path, Renewing(signIn, new List<string>()), new HiggsfieldMcp { Transport = server.Handle }).Poll(Now);
+            TestRunner.Eq("other-r", HiggsfieldToken.Load(path).RefreshToken, "a sign-in made meanwhile isn't overwritten");
+            TestRunner.Eq("Bearer other", server.Token, "and is the one used");
+        }
+
+        static void ARenewedTokenThatCouldntBeSavedIsStillUsed()
+        {
+            string path = Expired();
+            var sent = new List<string>();
+            var usage = new HiggsfieldUsage(path, Renewing(null, sent), new HiggsfieldMcp { Transport = new FakeServer().Handle });
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            try { usage.Poll(Now); }
+            finally { File.SetAttributes(path, FileAttributes.Normal); }
+            TestRunner.Eq("r1", HiggsfieldToken.Load(path).RefreshToken, "the file couldn't be replaced");
+            usage.Poll(Now + 60000);
+            TestRunner.Eq(1, sent.Count, "the renewed token is used without another renewal");
+            TestRunner.Eq("r2", HiggsfieldToken.Load(path).RefreshToken, "and saved once the file can be written");
         }
 
         static object Parsed(string json) { return Json.TryParse(json); }

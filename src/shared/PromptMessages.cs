@@ -103,6 +103,7 @@ namespace Capsule
                 return total <= MaxReview;
             }
             if (tool != ToolNames.Bash && tool != ToolNames.PowerShell) return false;
+            if (Json.Get(input, "dangerouslyDisableSandbox") as bool? == true) return false;   // more than the command: Claude's prompt says so, the card wouldn't
             string command = Json.Str(Json.Get(input, "command"));
             return !string.IsNullOrWhiteSpace(command) && command.Length <= MaxCommand && VisibleText(command, true);
         }

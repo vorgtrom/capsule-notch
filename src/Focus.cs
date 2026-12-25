@@ -137,7 +137,7 @@ namespace Capsule
             Round = (int)round.Value;
             if (paused)
             {
-                if (!left.HasValue || left.Value < 0 || left.Value > LengthMs(phase) + 1000) { Stop(); return null; }
+                if (!left.HasValue || left.Value < 0 || left.Value > (phase == FocusPhase.Focus ? Config.MaxFocusMinutes : Config.MaxBreakMinutes) * 60000) { Stop(); return null; }
                 Paused = true;
                 leftMs = (long)left.Value;
                 return null;

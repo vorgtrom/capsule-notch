@@ -20,6 +20,33 @@ namespace Capsule
             BodiesAreWhatGoogleExpects();
             RowsSayWhatCanChange();
             AnEditIsShownAsTyped();
+            ATimeTheClocksSkipIsSaved();
+            AYearLongEventMarksItsDays();
+        }
+
+        // 2027-03-14 in Pacific time has no 02:00 to 03:00: the event moves past the gap and keeps its length.
+        static void ATimeTheClocksSkipIsSaved()
+        {
+            TimeZoneInfo pacific = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+            var day = new DateTime(2027, 3, 14);
+            foreach (int minutes in new[] { 30, 60 })
+            {
+                TimeSpan start = new TimeSpan(2, 30, 0), end = start + TimeSpan.FromMinutes(minutes);
+                CalendarEvent e = null;
+                try { e = CalendarMonth.EditedEvent("x", day, false, start, end, pacific); }
+                catch (ArgumentException) { }
+                TestRunner.Check(e != null && e.EndMs - e.StartMs == minutes * 60000L, "an edit into the skipped hour is kept, " + minutes + " minutes long");
+                string body = CalendarMonth.EventBody("x", day, false, start, end, pacific);
+                string until = minutes == 30 ? "04:00:00-07:00" : "04:30:00-07:00";
+                TestRunner.Check(body.Contains("03:30:00-07:00") && body.Contains(until), "and is sent that way: " + body);
+            }
+        }
+
+        static void AYearLongEventMarksItsDays()
+        {
+            var events = new List<CalendarEvent> { new CalendarEvent { Title = "Long", AllDay = true, StartDay = new DateTime(2025, 1, 1), EndDay = new DateTime(2027, 1, 1), Color = "#123456" } };
+            MonthModel m = CalendarMonth.Build(2026, 10, new DateTime(2026, 10, 6), events, new List<GoogleTask>(), CalendarDayTests.At(10, 6, 9, 0), CalendarDayTests.Zone, En);
+            TestRunner.Eq(42, m.Days.Count(d => d.Dots.Count == 1), "an event begun long ago marks every day it is on");
         }
 
         static void AnEditIsShownAsTyped()

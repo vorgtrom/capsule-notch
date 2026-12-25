@@ -211,6 +211,10 @@ namespace Capsule
             Check(monitor, now);
             TestRunner.Check(monitor.Current.Status.Contains("public access"), "private or missing repository shows access status");
             now += GitHubMonitor.IntervalMs;
+            reply = new HttpResult { Status = 301 };
+            Check(monitor, now);
+            TestRunner.Check(monitor.Current.Status.Contains("has moved"), "a renamed repository says so");
+            now += GitHubMonitor.IntervalMs;
             reply = new HttpResult { Status = 502 };
             Check(monitor, now);
             TestRunner.Check(monitor.Current.Status.Contains("unavailable"), "server outage shows an unavailable status");

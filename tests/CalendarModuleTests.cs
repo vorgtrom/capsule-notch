@@ -38,6 +38,12 @@ namespace Capsule
             AddingAnEventReadsTheMonthAgain();
             AddingATaskAndTickingIt();
             AMonthFromTheLinkIsReadOnly();
+            AFailedPassKeepsTheTasks();
+            AFailedMonthWaitsBeforeTryingAgain();
+            SigningInAgainKeepsTheNewSignIn();
+            ARateLimitIsNotARefusal();
+            CancellingDuringTheExchangeEndsTheGrant();
+            AReplyCutShortIsNoReply();
         }
 
         static readonly System.Globalization.CultureInfo En = System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -310,6 +316,133 @@ namespace Capsule
             SettleMonth(rig);
             MonthModel after = rig.Module.Month(2026, 10, new DateTime(2026, 10, 31), CalendarDayTests.At(10, 6, 8, 0), En);
             TestRunner.Check(why == "Google is having trouble (HTTP 503)" && !after.Tasks.First(t => t.Id == "dGFzazU" && t.ListId == GoogleTasksTests.MyTasks).Done, "a tick Google refuses goes back, and says why");
+        }
+
+        // The tile keeps its tasks, as it keeps its events, when a pass can't reach Google.
+        static void AFailedPassKeepsTheTasks()
+        {
+            var rig = MonthRig(FullTokens, new List<CalendarRequest>());
+            rig.Module.Refresh();
+            rig.Settle();
+            int tasks = rig.Module.Snapshot.Tasks.Count;
+            rig.Transport = r => new HttpResult { Status = 0, Error = "Timeout" };
+            rig.Module.Refresh();
+            rig.Settle();
+            TestRunner.Check(tasks > 0 && rig.Module.Snapshot.LastFailed && rig.Module.Snapshot.Events.Count > 0, "a pass that fails keeps the events");
+            TestRunner.Eq(tasks, rig.Module.Snapshot.Tasks.Count, "and the tasks");
+        }
+
+        // An open month page that can't be read isn't asked for again at every tick.
+        static void AFailedMonthWaitsBeforeTryingAgain()
+        {
+            var rig = MonthRig(FullTokens, new List<CalendarRequest>());
+            rig.Module.Refresh();
+            rig.Settle();
+            int asked = 0;
+            rig.Transport = r => { Interlocked.Increment(ref asked); return new HttpResult { Status = 429, RetryAfterSeconds = 120, Body = "{}" }; };
+            rig.Module.OpenMonth(2026, 10, En);
+            SettleMonth(rig);
+            long now = Clock.NowMs();
+            for (int i = 0; i < 5; i++)
+            {
+                rig.Module.Tick(now);
+                SettleMonth(rig);
+            }
+            TestRunner.Eq(1, asked, "a month Google answered 429 for isn't read again by the next ticks");
+            rig.Module.Tick(now + 100 * 1000);
+            SettleMonth(rig);
+            TestRunner.Eq(1, asked, "nor before the time Google asked for");
+            rig.Module.CloseMonth();
+            rig.Module.OpenMonth(2026, 10, En);
+            SettleMonth(rig);
+            TestRunner.Eq(2, asked, "opening the page again tries at once");
+        }
+
+        // Google's revoke ends every token issued to the client's project, the new sign-in's too, so signing in again with
+        // the same project leaves the old token alone.
+        static void SigningInAgainKeepsTheNewSignIn()
+        {
+            foreach (string id in new[] { "123-sample", "123-other", "456-sample" })
+            {
+                var rig = new Rig(true).Working();
+                rig.ClientId = "123-sample";
+                rig.Module.SignedInWith += delegate(string used) { rig.ClientId = used; };
+                SecretStore.Save(rig.TokenPath, "1//old", SecretStore.GoogleTokenPurpose, "calendar");
+                rig.Google.Reply("/revoke", 200, "");
+                rig.Module.SignIn(id, "csecret-sample");
+                rig.Module.LastSignIn.Wait(10000);
+                rig.Settle();
+                if (rig.Module.LastRevoke != null) rig.Module.LastRevoke.Wait(5000);
+                bool revoked;
+                lock (rig.Google.Requests) revoked = rig.Google.Requests.Any(r => r.Path == "/revoke");
+                TestRunner.Eq("1//sample", SecretStore.Load(rig.TokenPath, SecretStore.GoogleTokenPurpose), "signed in again: the new token is kept");
+                TestRunner.Eq(id == "456-sample", revoked, "the old token is revoked only when it is another project's: " + id);
+            }
+        }
+
+        // Google also answers 403 when it is asked too often: that isn't the sign-in lacking permission.
+        static void ARateLimitIsNotARefusal()
+        {
+            const string limited = "{\"error\": {\"code\": 403, \"message\": \"Rate Limit Exceeded\", \"errors\": [{\"domain\": \"usageLimits\", \"reason\": \"rateLimitExceeded\"}]}}";
+            var rig = MonthRig(FullTokens, new List<CalendarRequest>());
+            rig.Module.OpenMonth(2026, 10, En);
+            SettleMonth(rig);
+            rig.Transport = r => r.Method == "POST" ? new HttpResult { Status = 403, Body = limited } : rig.Api.Answer(r);
+            string why = "not called";
+            rig.Module.AddEvent(GoogleCalendarTests.Primary, "{}", x => why = x);
+            SettleMonth(rig);
+            TestRunner.Eq("Google asked Capsule to slow down", why, "a rate limit says so");
+            TestRunner.Check(rig.Module.CanAdd && !rig.Module.NeedsSignInAgain, "and doesn't ask for a new sign-in");
+        }
+
+        // A one-connection server: reads a request, runs 'asked', and sends exactly these bytes.
+        static string Raw(string reply, Action asked)
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            Task.Run(() =>
+            {
+                using (System.Net.Sockets.TcpClient client = listener.AcceptTcpClient())
+                {
+                    client.ReceiveTimeout = 5000;
+                    System.Net.Sockets.NetworkStream stream = client.GetStream();
+                    stream.Read(new byte[8192], 0, 8192);
+                    if (asked != null) asked();
+                    byte[] bytes = System.Text.Encoding.ASCII.GetBytes(reply);
+                    stream.Write(bytes, 0, bytes.Length);
+                    client.Client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
+                    Thread.Sleep(100);
+                }
+                listener.Stop();
+            });
+            return "http://127.0.0.1:" + ((System.Net.IPEndPoint)listener.LocalEndpoint).Port + "/";
+        }
+
+        // Cancelled just as Google hands out the tokens: nothing is kept, so Google is told to forget them too.
+        static void CancellingDuringTheExchangeEndsTheGrant()
+        {
+            var rig = new Rig(false).Working();
+            rig.Google.Reply("/revoke", 200, "");
+            Func<string, string, GoogleAuth> make = rig.Module.NewAuth;
+            rig.Module.NewAuth = (id, secret) =>
+            {
+                GoogleAuth auth = make(id, secret);
+                auth.TokenUrl = Raw("HTTP/1.1 200 OK\r\nContent-Length: " + Tokens.Length + "\r\nConnection: close\r\n\r\n" + Tokens, rig.Module.CancelSignIn);
+                return auth;
+            };
+            rig.Module.SignIn("cid-sample", "csecret-sample");
+            rig.Module.LastSignIn.Wait(10000);
+            if (rig.Module.LastRevoke != null) rig.Module.LastRevoke.Wait(5000);
+            TestRunner.Check(!rig.Module.SignedIn && !File.Exists(rig.TokenPath), "cancelled: not signed in");
+            TestRunner.Check(rig.Google.Last != null && rig.Google.Last.Path == "/revoke", "and the access Google had just granted is given back");
+        }
+
+        // A connection lost halfway through a reply is a network problem, tried again soon, not a strange answer.
+        static void AReplyCutShortIsNoReply()
+        {
+            HttpResult r = Http.Get(Raw("HTTP/1.1 200 OK\r\nContent-Length: 500\r\nConnection: close\r\n\r\n{\"items\": [", null), new Dictionary<string, string>(), 5000);
+            TestRunner.Eq(0, r.Status, "a reply cut short counts as none (" + r.Error + ")");
+            TestRunner.Eq("", r.Body, "and its half isn't handed on");
         }
 
         static void AMonthFromTheLinkIsReadOnly()

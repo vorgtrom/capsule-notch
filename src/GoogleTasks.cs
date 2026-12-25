@@ -152,8 +152,7 @@ namespace Capsule
             var request = new CalendarRequest { Method = method, Path = path, Body = body };
             request.Headers["Authorization"] = "Bearer " + accessToken;
             if (body != null) request.Headers["Content-Type"] = "application/json; charset=utf-8";
-            if (Transport != null) return Transport(request);
-            return Http.Send(method, Base + path, request.Headers, body, TimeoutMs);
+            return GoogleCalendarClient.Limited(Transport != null ? Transport(request) : Http.Send(method, Base + path, request.Headers, body, TimeoutMs));
         }
 
         public static List<TaskList> ParseLists(string json)

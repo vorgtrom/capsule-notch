@@ -475,7 +475,7 @@ namespace Capsule
         {
             if (Connected && !busy && now >= due) Pass();
             MonthData shown;
-            if (openYear != 0 && !monthBusy && (!months.TryGetValue(Key(openYear, openMonth), out shown) || now - shown.ReadAtMs > EveryMs)) ReadMonth(openYear, openMonth);
+            if (openYear != 0 && !monthBusy && now >= monthDue && (!months.TryGetValue(Key(openYear, openMonth), out shown) || now - shown.ReadAtMs > EveryMs)) ReadMonth(openYear, openMonth);
         }
         public void Refresh() { Read(); }
         public void NetworkBack() { if (unreachable) Read(); }
@@ -636,14 +636,14 @@ namespace Capsule
             }
             else wait = UsageModule.RetryDelay(unreachable, ref retries, Every);
             due = now + wait;
-            var s = new CalendarSnapshot { SignedIn = snap.SignedIn, Loaded = snap.Loaded, Events = snap.Events, DataAtMs = snap.DataAtMs, LastFailed = true };
+            var s = new CalendarSnapshot { SignedIn = snap.SignedIn, Loaded = snap.Loaded, Events = snap.Events, Tasks = snap.Tasks, DataAtMs = snap.DataAtMs, LastFailed = true };
             s.Problem = fromLink ? CalendarPass.LinkProblem(failure) : GoogleCalendarClient.Problem(failure);
             snap = s;
         }
 
         void SetProblem(string problem)
         {
-            var s = new CalendarSnapshot { SignedIn = snap.SignedIn, Loaded = snap.Loaded, Events = snap.Events, DataAtMs = snap.DataAtMs, LastFailed = true, Problem = problem };
+            var s = new CalendarSnapshot { SignedIn = snap.SignedIn, Loaded = snap.Loaded, Events = snap.Events, Tasks = snap.Tasks, DataAtMs = snap.DataAtMs, LastFailed = true, Problem = problem };
             snap = s;
             Raise();
         }
@@ -725,7 +725,12 @@ namespace Capsule
             try
             {
                 if (signingIn == auth) signingIn = null;
-                if (run != generation) return;   // cancelled, or another sign-in or a sign-out came since
+                if (run != generation)   // cancelled, or another sign-in or a sign-out came since
+                {
+                    // Google may have granted access just then. It is given back, unless that would end a sign-in in use.
+                    if (!t.IsFaulted && t.Result.Ok && signingIn == null && (!signedIn || Project(id) != Project(clientId()))) RevokeLater(auth, t.Result.RefreshToken);
+                    return;
+                }
                 SignInResult r = t.IsFaulted ? new SignInResult { Problem = "Sign-in failed", LogText = "sign-in failed (" + t.Exception.GetBaseException().GetType().Name + ")" } : t.Result;
                 Log.Info("calendar: " + r.LogText);
                 if (!r.Ok)
@@ -734,20 +739,23 @@ namespace Capsule
                     if (Connected) Read();   // the sign-in it would have replaced (or the link) goes on
                     return;
                 }
+                string old = SecretStore.Load(tokenPath, SecretStore.GoogleTokenPurpose);
+                // Google's revoke ends every token issued to the client's project, so of two sign-ins with one project
+                // neither is revoked: the one kept would end with it.
+                bool otherProject = Project(id) != Project(clientId());
                 if (newSecret != null && !SecretStore.Save(secretPath, newSecret, SecretStore.GoogleClientPurpose, "calendar"))
                 {
                     status = "Couldn't save the client secret. Try again.";
-                    RevokeLater(auth, r.RefreshToken);
+                    if (old == null || otherProject) RevokeLater(auth, r.RefreshToken);
                     return;
                 }
-                string old = SecretStore.Load(tokenPath, SecretStore.GoogleTokenPurpose);
                 if (!SecretStore.Save(tokenPath, r.RefreshToken, SecretStore.GoogleTokenPurpose, "calendar"))
                 {
                     status = "Signed in, but the sign-in couldn't be saved. Try again.";
-                    RevokeLater(auth, r.RefreshToken);
+                    if (old == null || otherProject) RevokeLater(auth, r.RefreshToken);
                     return;
                 }
-                if (old != null && old != r.RefreshToken) RevokeLater(auth, old);   // the sign-in this one replaces
+                if (old != null && old != r.RefreshToken && otherProject) RevokeLater(auth, old);   // the sign-in this one replaces
                 pendingId = null;
                 pendingSecret = null;
                 if (SignedInWith != null) SignedInWith(id);   // config.json keeps the client ID before the first pass reads it
@@ -756,6 +764,7 @@ namespace Capsule
                 tasksDenied = false;
                 tasksApiOff = false;
                 months.Clear();
+                monthDue = 0;
                 accessToken = r.AccessToken;
                 accessExpiresAtMs = r.ExpiresAtMs;
                 account = "";
@@ -770,6 +779,9 @@ namespace Capsule
             catch (Exception e) { Log.Error("calendar: finishing the sign-in threw " + e.GetType().Name, null); }
             finally { Raise(); }
         }
+
+        // The Google Cloud project a client ID ("<project number>-<rest>.apps.googleusercontent.com") belongs to.
+        static string Project(string id) { return (id ?? "").Split('-')[0]; }
 
         // A sign-in waiting for the browser stops waiting.
         public void CancelSignIn()
@@ -818,6 +830,7 @@ namespace Capsule
             tasksDenied = false;
             tasksApiOff = false;
             months.Clear();
+            monthDue = 0;
             taskLists = new List<TaskList>();
             monthProblem = "";
             accessToken = null;
@@ -900,6 +913,7 @@ namespace Capsule
             lastLogged = "";
             snap = new CalendarSnapshot { SignedIn = Connected };
             months.Clear();
+            monthDue = 0;
             monthProblem = "";
             due = 0;
             if (read) Read();
@@ -932,6 +946,7 @@ namespace Capsule
         bool monthBusy;
         bool rereadMonth;   // a change was made while a month was being read: read it again once that is in
         int monthPassId;
+        long monthDue;      // after a month pass that failed: the ticks wait until then before trying again
         string monthProblem = "";
 
         public Task LastMonthPass { get; private set; }
@@ -1023,6 +1038,7 @@ namespace Capsule
             try
             {
                 if (run != generation) return;   // signed out or in, or the link changed, meanwhile
+                monthDue = Clock.NowMs() + ClaudeUsage.BackoffSeconds(1, 0) * 1000;   // until it turns out to have worked
                 if (t.IsFaulted)
                 {
                     monthProblem = "Couldn't read the month";
@@ -1040,11 +1056,13 @@ namespace Capsule
                 }
                 if (r.Events == null)
                 {
+                    if (r.Failure != null && r.Failure.Status == 429) monthDue = Clock.NowMs() + ClaudeUsage.BackoffSeconds(1, r.Failure.RetryAfterSeconds) * 1000;
                     monthProblem = r.FromLink ? CalendarPass.LinkProblem(r.Failure) : GoogleCalendarClient.Problem(r.Failure);
                     return;
                 }
                 TakeTaskState(r);
                 months[key] = new MonthData { Events = r.Events, Tasks = r.Tasks ?? new List<GoogleTask>(), ReadAtMs = Clock.NowMs() };
+                monthDue = 0;
                 monthProblem = "";
             }
             catch (Exception e) { Log.Error("calendar: applying a month pass threw " + e.GetType().Name, null); }

@@ -38,12 +38,14 @@ namespace Capsule
             IList<QrContent> shown = null;
             bool previewed = false;
             c.SelectRequest = delegate { c.QrOnly = true; return Task.FromResult(new CaptureRequest { Mode = CaptureMode.Screenshot, Area = new RECT { Right = 2, Bottom = 2 }, WholeScreen = true }); };
-            c.ReadQr = delegate { return new List<QrReader.Code> { new QrReader.Code { Text = "https://example.com" } }; };
+            int ui = System.Threading.Thread.CurrentThread.ManagedThreadId, reader = ui;
+            c.ReadQr = delegate { reader = System.Threading.Thread.CurrentThread.ManagedThreadId; return new List<QrReader.Code> { new QrReader.Code { Text = "https://example.com" } }; };
             c.ShowQr = list => shown = list;
             c.ShowWindow = delegate { previewed = true; };
             c.Open();
             Wait(() => !c.Busy);
             TestRunner.Check(shown != null && shown.Count == 1 && shown[0].Url == "https://example.com/" && !previewed, "Scan QR shows what it read, with no preview");
+            TestRunner.Check(reader != ui, "and the reading doesn't hold up the window's thread");
             c.Dispose();
         }
 

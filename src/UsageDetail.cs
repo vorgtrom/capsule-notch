@@ -125,17 +125,11 @@ namespace Capsule
 
         internal static UsageDetailStore Load(string path)
         {
-            string text = Capsule.Files.ReadText(path);
+            string text = Capsule.Files.ReadSaved(path);
             if (text == null) return new UsageDetailStore();
             UsageDetailStore store = FromJson(text);
             if (store != null) return store;
-            try
-            {
-                string bad = path + ".bad";
-                if (File.Exists(bad)) File.Delete(bad);
-                File.Move(path, bad);
-            }
-            catch (Exception) { }
+            Capsule.Files.SetAside(path);
             Log.Info("Usage detail was damaged; counting again");
             return new UsageDetailStore();
         }

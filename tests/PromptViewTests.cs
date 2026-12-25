@@ -214,6 +214,9 @@ namespace Capsule
             var view = new CardView();
             view.ShowPrompt(m, true);
             view.Prompt.SetCountdown("Goes to Claude in 12 s");
+            var paste = new System.Windows.DataObjectPastingEventArgs(new System.Windows.DataObject(System.Windows.DataFormats.UnicodeText, "one\r\ntwo"), false, System.Windows.DataFormats.UnicodeText);
+            view.Prompt.OtherBox.RaiseEvent(paste);
+            TestRunner.Eq("one two", paste.DataObject.GetData(System.Windows.DataFormats.UnicodeText), "a paste of several lines goes in whole, as one line");
             view.Prompt.OtherBox.Text = "Teal";
             view.Prompt.SetCanAdvance(true);
             view.ShowPrompt(m, true);

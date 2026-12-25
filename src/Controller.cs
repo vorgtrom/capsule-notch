@@ -61,6 +61,7 @@ namespace Capsule
         PromptServer promptServer;   // the pipe the hook asks through
         DispatcherTimer tick, screenCheck, openCard, closeCard, codexCheck, promptTick, musicTick, focusTick, clipRead, linkWatchEnd;
         bool refreshHooks = true;
+        string hookProblem;
         bool codexHooksConnected;
         readonly HookHealth claudeHookHealth = new HookHealth();
         readonly TimingCounter tickTime = new TimingCounter("tick"), screenTime = new TimingCounter("screenCheck"),
@@ -312,7 +313,7 @@ namespace Capsule
             {
                 Guard("weather attribution", delegate { System.Diagnostics.Process.Start(WeatherApi.AttributionUrl); });
             };
-            panel.View.MonthOpened += delegate { Guard("month", OpenMonth); };
+            panel.View.MonthOpened += delegate { Guard("month", delegate { OpenMonth(panel.View.Month.FormOpen); }); };
             panel.View.UsageClicked += delegate { Guard("usage", OpenUsage); };
             panel.View.Usage.PeriodChosen += delegate(UsagePeriod p) { Guard("usage", delegate { usagePeriod = p; usageOffset = 0; ShowUsage(); }); };
             panel.View.Usage.GroupingChosen += delegate(bool byProject) { Guard("usage", delegate { SetUsageGrouping(byProject); }); };
@@ -323,7 +324,7 @@ namespace Capsule
             MonthView page = panel.View.Month;
             page.PreviousClicked += delegate { Guard("month", delegate { MoveMonth(-1); }); };
             page.NextClicked += delegate { Guard("month", delegate { MoveMonth(1); }); };
-            page.TodayClicked += delegate { Guard("month", OpenMonth); };
+            page.TodayClicked += delegate { Guard("month", delegate { OpenMonth(false); }); };
             page.DaySelected += delegate(DateTime d) { Guard("month", delegate { SelectDay(d); }); };
             page.AddEventRequested += delegate(string title, bool allDay, string start, string end, string calendarId) { Guard("month", delegate { AddEvent(title, allDay, start, end, calendarId); }); };
             page.AddTaskRequested += delegate(string title, string listId) { Guard("month", delegate { AddTask(title, listId); }); };
@@ -606,7 +607,7 @@ namespace Capsule
         {
             if (!config.RingOn("focus")) return;
             long now = Clock.NowMs();
-            FocusPhase? ended = focus.Restore(Json.Obj(Json.TryParse(Files.ReadText(Paths.FocusFile))), now);
+            FocusPhase? ended = focus.Restore(Json.Obj(Json.TryParse(Files.ReadSaved(Paths.FocusFile))), now);
             if (focus.Running) focusTick.Start();
             if (ended.HasValue) tray.Balloon("Capsule", focus.EndedText(ended.Value));
             if (focus.Active) Log.Info("focus: picked up where it was");
@@ -646,7 +647,8 @@ namespace Capsule
                 catch (Exception e)
                 {
                     refreshHooks = e is IOException;
-                    Log.Error("hook staging", e);
+                    if (hookProblem != e.Message) Log.Error("hook staging", e);   // tried again every tick: logged once
+                    hookProblem = e.Message;
                 }
             }
             long now = Clock.NowMs();
@@ -762,7 +764,8 @@ namespace Capsule
             broker.Act(action, now);
             HeldPrompt held = broker.Current;
             QuestionFlow flow = held != null && held.Id == action.Target ? held.Flow : null;
-            if (action.Kind == PromptAction.Other && flow != null && flow.OtherOpen) card.TakeFocus();
+            bool typing = flow != null ? flow.OtherOpen : held != null && held.Id == action.Target && held.IsPlan && held.FeedbackOpen;
+            if (action.Kind == PromptAction.Other && typing) card.TakeFocus();
             if (action.Kind == PromptAction.OtherText && flow != null) card.View.Prompt.SetCanAdvance(flow.CanAdvance);
             // Every other action redraws the card (a new request, the next question, a choice), which brings its own
             // countdown; only these two restart it without a redraw.
@@ -1416,13 +1419,13 @@ namespace Capsule
 
         // ---- The month on the Calendar tab (month spec) ----
 
-        // Shows the month on today, or goes back to today's month.
-        void OpenMonth()
+        // Shows the month on today, or goes back to today's month. With an event half typed the day stays: another day
+        // would close the form and lose it.
+        void OpenMonth(bool keepDay)
         {
-            DateTime today = DateTime.Today;
-            monthYear = today.Year;
-            monthMonth = today.Month;
-            monthDay = today;
+            if (!keepDay || monthYear == 0) monthDay = DateTime.Today;
+            monthYear = monthDay.Year;
+            monthMonth = monthDay.Month;
             calendar.OpenMonth(monthYear, monthMonth, CultureInfo.CurrentCulture);
             ShowMonth();
         }

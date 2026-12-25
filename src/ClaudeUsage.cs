@@ -31,6 +31,7 @@ namespace Capsule
         Reading current;
         int consecutive429;
         long backoffUntilMs;
+        string limitedToken;   // the sign-in that wait is for
         long renewAttemptedFor, renewLastAttempt;
         int renewFailures;
 
@@ -69,13 +70,14 @@ namespace Capsule
                 return Publish(Failed(r, r.Windows.Count > 0 ? "ok" : "signin", BackgroundRenewal
                     ? "Sign-in expired — run claude once in a terminal to renew it" : RefreshInClaude));
 
-            if (backoffUntilMs > now) return Current;   // inside a rate-limit wait: send nothing
-            HttpResult res = Fetch(cred.Token);
+            if (backoffUntilMs > now && cred.Token == limitedToken) return Current;   // inside a rate-limit wait: send nothing, unless signed in anew
+            string sent = cred.Token;
+            HttpResult res = Fetch(sent);
             if (res.Status == 401)
             {
                 // Claude Code may have just replaced the token: read it again and retry once.
                 ClaudeCredential again = ReadCredential(credentialPath);
-                if (again != null && again.Token != cred.Token) res = Fetch(again.Token);
+                if (again != null && again.Token != sent) res = Fetch(sent = again.Token);
             }
             if (res.Status == 200)
             {
@@ -94,6 +96,7 @@ namespace Capsule
             if (res.Status == 403) return Publish(Failed(r, keep, "Access denied (network or account)"));
             if (res.Status == 429)
             {
+                limitedToken = sent;
                 consecutive429++;
                 long wait = BackoffSeconds(consecutive429, res.RetryAfterSeconds);
                 backoffUntilMs = now + wait * 1000;
