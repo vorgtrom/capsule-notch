@@ -3,6 +3,24 @@
 Each version's notes, newest first. The [Releases page](https://github.com/vorgtrom/capsule-notch/releases) has the
 download for each one. A release takes its notes from its section here.
 
+## v1.17.1
+
+Fixes from a full review. Nothing new to set up.
+
+- **Safer approvals.** A click made before a request appeared can't approve it, even if Capsule was busy. A command that
+  asks to run outside Claude's sandbox is now left for you to answer in Claude. The "Risky" hint catches more commands
+  and no longer blames the wrong one.
+- **Your data is kept.** A settings or usage file that is locked or damaged is tried again and kept as a copy, not
+  replaced. Pasting several lines keeps every line. A half-typed event stays when you leave the Calendar tab, and a
+  paused focus timer survives a shorter length.
+- **Steadier sign-ins.** A Google rate limit no longer shows as "Sign in again", and signing in again no longer cancels
+  the sign-in you just made. Signing out of Higgsfield, or signing in to Claude again, takes effect straight away.
+- **Less CPU and fewer freezes.** The ring takes about a third less CPU while it spins. Scan QR reads in the background,
+  so a busy screen no longer freezes Capsule.
+- **Smaller fixes.** One limit no longer alerts twice when its reset time shifts slightly. Long events mark all their
+  days in the month, and an event in the hour the clocks skip is saved. GitHub checks say when a repository has moved.
+  **Give feedback** on a plan is ready to type in straight away.
+
 ## v1.17.0
 
 - **Share your usage as a picture.** The Usage page has a Share button. It makes a card with your total tokens, longest
