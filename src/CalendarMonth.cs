@@ -68,11 +68,13 @@ namespace Capsule
         public static long SpanStartMs(int year, int month, CultureInfo culture, TimeZoneInfo zone) { return CalendarDay.DayStartMs(FirstCell(year, month, culture), zone); }
         public static long SpanEndMs(int year, int month, CultureInfo culture, TimeZoneInfo zone) { return CalendarDay.DayStartMs(FirstCell(year, month, culture).AddDays(7 * Weeks), zone); }
 
-        // The local days an event is on: an all-day one's dates; a timed one's days from its start to its last moment.
-        public static IEnumerable<DateTime> DaysOf(CalendarEvent e, TimeZoneInfo zone)
+        // The local days an event is on, none before 'from': an all-day one's dates; a timed one's days from its start to
+        // its last moment.
+        public static IEnumerable<DateTime> DaysOf(CalendarEvent e, TimeZoneInfo zone, DateTime from = default(DateTime))
         {
             DateTime first = e.AllDay ? e.StartDay.Date : CalendarDay.LocalDay(e.StartMs, zone);
             DateTime last = e.AllDay ? e.EndDay.Date.AddDays(-1) : CalendarDay.LocalDay(Math.Max(e.StartMs, e.EndMs - 1), zone);
+            if (first < from) first = from;
             for (DateTime d = first; d <= last && (d - first).TotalDays < 400; d = d.AddDays(1)) yield return d;
         }
 
@@ -86,7 +88,7 @@ namespace Capsule
             DateTime start = FirstCell(year, month, culture);
             var byDay = new Dictionary<DateTime, List<string>>();
             foreach (CalendarEvent e in events.OrderBy(x => x.AllDay ? 0 : 1).ThenBy(x => x.StartMs))
-                foreach (DateTime d in DaysOf(e, zone)) Add(byDay, d, e.Color);
+                foreach (DateTime d in DaysOf(e, zone, start)) Add(byDay, d, e.Color);
             foreach (GoogleTask t in tasks) Add(byDay, t.Due.Date, TaskDot);
             for (int i = 0; i < 7 * Weeks; i++)
             {
@@ -242,8 +244,10 @@ namespace Capsule
             }
             else
             {
-                body["start"] = Time("dateTime", Rfc3339(day.Date + start, zone), "date", replacing);
-                body["end"] = Time("dateTime", Rfc3339(day.Date + end, zone), "date", replacing);
+                DateTime from, to;
+                RealTimes(day, start, end, zone, out from, out to);
+                body["start"] = Time("dateTime", Rfc3339(from, zone), "date", replacing);
+                body["end"] = Time("dateTime", Rfc3339(to, zone), "date", replacing);
             }
             return Json.Write(body);
         }
@@ -260,10 +264,23 @@ namespace Capsule
             }
             else
             {
-                e.StartMs = Clock.ToMs(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date + start, DateTimeKind.Unspecified), zone));
-                e.EndMs = Clock.ToMs(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date + end, DateTimeKind.Unspecified), zone));
+                DateTime from, to;
+                RealTimes(day, start, end, zone, out from, out to);
+                e.StartMs = Clock.ToMs(TimeZoneInfo.ConvertTimeToUtc(from, zone));
+                e.EndMs = Clock.ToMs(TimeZoneInfo.ConvertTimeToUtc(to, zone));
             }
             return e;
+        }
+
+        // The form's times on that day. A start the clocks skip moves past the gap, and the end with it, so the event keeps
+        // its length; so does an end alone in the gap.
+        static void RealTimes(DateTime day, TimeSpan start, TimeSpan end, TimeZoneInfo zone, out DateTime from, out DateTime to)
+        {
+            from = DateTime.SpecifyKind(day.Date + start, DateTimeKind.Unspecified);
+            to = DateTime.SpecifyKind(day.Date + end, DateTimeKind.Unspecified);
+            bool skipped = zone.IsInvalidTime(from);
+            if (skipped) from = from.AddHours(1);
+            if (skipped || zone.IsInvalidTime(to)) to = to.AddHours(1);
         }
 
         static Dictionary<string, object> Time(string field, string value, string other, bool replacing)
