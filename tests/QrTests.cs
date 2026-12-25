@@ -28,6 +28,7 @@ namespace Capsule
             TestRunner.Check(pay != null && pay.Left > 500 && pay.Top > 40 && pay.Right < 700, "and where each one is");
             TestRunner.Eq(0, QrReader.Read(new CaptureFrame(200, 100, Blank(200, 100))).Count, "nothing on a blank screen");
             ManySquaresDontTakeForever();
+            ASheetOfCodesIsReadWhole();
             Contents();
         }
 
@@ -49,6 +50,17 @@ namespace Capsule
             try { QrReader.Read(new CaptureFrame(W, H, p)); }
             finally { QrReader.BudgetMs = budget; }
             TestRunner.Check(clock.ElapsedMilliseconds < 5000, "a screen full of corner-like squares is given up on in time: " + clock.ElapsedMilliseconds + " ms");
+        }
+
+        static void ASheetOfCodesIsReadWhole()
+        {
+            CaptureFrame one = Frame("url.png");
+            int cell = Math.Max(one.Width, one.Height) + 8, w = cell * 10, h = cell * 6;
+            byte[] p = Blank(w, h);
+            for (int n = 0; n < 60; n++)
+                for (int y = 0; y < one.Height; y++)
+                    Buffer.BlockCopy(one.Pixels, y * one.Width * 4, p, ((n / 10 * cell + y) * w + n % 10 * cell) * 4, one.Width * 4);
+            TestRunner.Eq(60, QrReader.Read(new CaptureFrame(w, h, p)).Count, "every code on a sheet of 60 is read");
         }
 
         static void Reads(string file, string expected)
