@@ -26,6 +26,11 @@ namespace Capsule
                 "grep shutdown log.txt", "Remove-Item .\\tmp.txt", "curl https://api.example.com", "git checkout main", "dotnet build", "git push origin x; rm -f a.log",
                 "git push origin main\nrm -f a.log", "Remove-Item a.txt -Force; Get-ChildItem -Recurse", "echo $(curl https://api.example.com)" })
                 TestRunner.Eq("", CommandRisk.Check(c), "not risky: " + c);
+            // Commands made to keep a pattern busy: the text comes from the tool asking.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            CommandRisk.Check("git" + string.Concat(System.Linq.Enumerable.Repeat(" -c \"a\"", 30)) + " status");
+            CommandRisk.Check("git" + string.Concat(System.Linq.Enumerable.Repeat(" --a=--b", 30)) + " status");
+            TestRunner.Check(clock.ElapsedMilliseconds < 1000, "a long list of options is checked at once: " + clock.ElapsedMilliseconds + " ms");
             TestRunner.Eq("deletes files and folders without asking", CommandRisk.Check("rm -rf /"), "says why in words");
         }
 

@@ -11,7 +11,7 @@ namespace Capsule
 
         // "git" with the options it takes before its command ("git -C folder --no-pager"), the rest of one command, and the
         // programs that fetch from the internet.
-        const string Git = @"\bgit(?:\s+-c\s+(?:""[^""]*""|'[^']*'|\S+)|\s+--[\w-]+(?:=\S+)?)*\s+";
+        const string Git = @"\bgit(?:\s+-c\s+(?:""[^""]*""|'[^']*'|[^\s""']\S*)|\s+--[\w-]+(?:=\S+)?)*\s+";
         const string Rest = @"[^;&|\r\n]*";
         const string Fetch = @"(?:curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b";
 
@@ -27,7 +27,7 @@ namespace Capsule
             new[] { Git + @"branch\s+(?-i:-D)\b", "deletes a branch, merged or not" },
             new[] { @"\b(?:drop\s+(?:table|database|schema)|truncate\s+table)\b", "deletes database data" },
             new[] { @"\bsudo\b|\brunas\b|-verb\s+runas\b", "runs as administrator" },
-            new[] { @"\b" + Fetch + @"[^|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|iex|invoke-expression|python3?|node)\b|\b(?:sh|bash|zsh|eval|iex|invoke-expression)\b" + Rest + @"[(`]\s*" + Fetch, "runs a script straight from the internet" },
+            new[] { @"\b" + Fetch + @"[^|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|iex|invoke-expression|python3?|node)\b|\b(?:sh|bash|zsh|eval|iex|invoke-expression)\b[^;&|\r\n]{0,200}[(`]\s*" + Fetch, "runs a script straight from the internet" },
             new[] { @"\bmkfs\b|\bdd\s+[^|]*\bof=/dev/|\bformat(?:\.com)?\s+[a-z]:|\bdiskpart\b|\bclear-disk\b", "can wipe a disk" },
             new[] { @"\breg\s+delete\b|\bremove-itemproperty\b.*\bhk(?:lm|cu):", "changes the Windows registry" },
             new[] { @"(?:^|[;&|]\s*)shutdown\b|\bstop-computer\b|\brestart-computer\b", "shuts down or restarts the PC" },
