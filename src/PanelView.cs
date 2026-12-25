@@ -2004,6 +2004,7 @@ namespace Capsule
                 Border ask = LinkButton("Ask", delegate { AskIdea(idea); });
                 ask.ToolTip = "Put it in the Ask Claude box";
                 ask.Margin = new Thickness(6, 0, 0, 0);
+                ask.Padding = new Thickness(4, 0, 4, 0);   // no taller than the row's own text
                 ask.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(ask, 2);
                 line.Children.Add(ask);
