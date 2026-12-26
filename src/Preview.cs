@@ -75,6 +75,27 @@ namespace Capsule
             SaveFocusClipboard(dir, "-light", claude, codex, now, en);
             SaveCapture(dir, "-light");
             SaveQuickWins(dir, "-light", now, en);
+            foreach (bool light in new[] { false, true })
+            {
+                // The Tiles tab with the sample, and its line in Settings with a file that can't be read.
+                Theme.Use(Theme.For(light, false));
+                PanelModel panel = SamplePanel(claude, codex, now, en);
+                panel.TileFiles = new TileFilesModel { Now = now };
+                panel.TileFiles.Files.Add(TileFile.Parse("sample", TileFolder.Sample));
+                panel.TileFiles.Files.Add(TileFile.Parse("half-written", "{"));
+                panel.TileFiles.Files.Add(TileFile.Parse("home-server", "{\"capsule_tile\":1,\"title\":\"Home server\",\"by\":\"Alex\",\"updated\":\"" + DateTimeOffset.FromUnixTimeMilliseconds(now - 240000).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture) + "\",\"rows\":[" +
+                    "{\"text\":\"Disk\",\"value\":\"91% full\",\"bar\":91,\"color\":\"red\"},{\"text\":\"Memory\",\"value\":\"6.2 of 16 GB\",\"bar\":39},{\"text\":\"Last backup\",\"value\":\"Last night\"}]}"));
+                panel.TileFiles.On.Add("sample");
+                panel.TileFiles.On.Add("home-server");
+                panel.Quote = Quotes.All.OrderByDescending(q => q.Text.Length).First();
+                SavePanel(dir, "panel-tiles" + (light ? "-light" : "") + ".png", panel, false, "tiles");
+                var view = new PanelView();
+                view.Update(panel);
+                view.ShowSettings(true, "0123456789abcdef0123456789abcdef", HotkeyText.Default);
+                view.OpenConnection("tiles");
+                view.Relayout();
+                SavePanelView(dir, "settings-tiles" + (light ? "-light" : "") + ".png", view);
+            }
             // The theme gallery: each look's Home, dark and light, and the picker itself.
             foreach (Theme.Look look in Theme.Looks)
                 foreach (bool light in new[] { false, true })
