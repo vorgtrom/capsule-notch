@@ -26,9 +26,10 @@ any program you choose to run. Capsule never starts it, and it needs no connecti
 
 - A new file is off until you switch it on in **Settings → Connections → Tiles**. The switch goes with the file's name.
 - Each tile names its file in its corner. Capsule writes that, not the tile, so a tile can't pass as part of Capsule.
-- A link shows the site it opens, taken from the address itself and in plain ASCII, whatever its text says.
+- A link shows the site it opens, taken from the address itself and in plain ASCII, whatever its text says. The browser is
+  given that same ASCII name. A name that .NET and browsers read differently (`straße.de`) is refused.
 - Bars can be green, yellow, red or grey. Amber stays Capsule's: it means something waits on you.
-- Text is cut to a length and loses control characters and the marks that reverse text.
+- Text is cut to a length and loses control characters, the marks that reverse text, and more than two accents on a letter.
 - Limits: 20 files, 32 KB each. A shortcut to another file (a symbolic link) is refused.
 
 ## What this doesn't solve

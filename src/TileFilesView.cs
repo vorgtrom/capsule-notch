@@ -17,6 +17,9 @@ namespace Capsule
         readonly StackPanel tileFilesList = new StackPanel();    // Settings: every file, with its switch
         TileFilesModel tileFilesModel = new TileFilesModel();
         string tileFilesListed;                                  // what tileFilesList was drawn from
+        readonly List<TileFile> tilesDrawn = new List<TileFile>();       // what each tile on the tab was drawn from,
+        readonly List<TextBlock> tileFoots = new List<TextBlock>();      // and its last line, whose age moves on
+        Theme tilesTheme;
 
         public event Action<string, bool> TileFileToggled;       // a file's id, and whether it is now on
         public event Action<TileFileRow> TileLinkClicked;
@@ -35,37 +38,79 @@ namespace Capsule
         void UpdateTileFiles(TileFilesModel m)
         {
             tileFilesModel = m ?? new TileFilesModel();
-            tileFiles.Children.Clear();
-            foreach (TileFile t in tileFilesModel.Files.Where(f => tileFilesModel.On.Contains(f.Id)))
+            Theme theme = Theme.Current;
+            if (theme != tilesTheme) CutTileFiles(0);
+            tilesTheme = theme;
+            // This runs every few seconds while the panel is open. Only a tile whose file changed is drawn again, so the
+            // others keep the keyboard's place and what the pointer is on.
+            List<TileFile> show = tileFilesModel.Files.Where(f => tileFilesModel.On.Contains(f.Id)).ToList();
+            int same = 0;
+            while (same < show.Count && same < tilesDrawn.Count && (show[same] == tilesDrawn[same] || show[same].Id == tilesDrawn[same].Id)) same++;
+            CutTileFiles(same);
+            for (int i = 0; i < show.Count; i++)
             {
-                Theme theme = Theme.Current;
-                tileFiles.Children.Add(new Border
+                TileFile t = show[i];
+                if (i < same && t == tilesDrawn[i])
                 {
-                    Child = TileFileContent(t, tileFilesModel.Now),
+                    string foot = TileFoot(t, tileFilesModel.Now);
+                    if (tileFoots[i].Text != foot) tileFoots[i].Text = foot;
+                    continue;
+                }
+                TextBlock last;
+                var tile = new Border
+                {
+                    Child = TileFileContent(t, tileFilesModel.Now, out last),
                     CornerRadius = new CornerRadius(TileRadius),
                     Padding = new Thickness(TilePad),
                     BorderThickness = new Thickness(1),
                     Background = theme.Brush(theme.Tile),
                     BorderBrush = theme.Brush(theme.TileRim),
-                    Margin = new Thickness(0, tileFiles.Children.Count > 0 ? Gap : 0, 0, 0),
-                });
+                    Margin = new Thickness(0, i > 0 ? Gap : 0, 0, 0),
+                };
+                if (i < same)
+                {
+                    tileFiles.Children.RemoveAt(i);
+                    tileFiles.Children.Insert(i, tile);
+                    tilesDrawn[i] = t;
+                    tileFoots[i] = last;
+                    continue;
+                }
+                tileFiles.Children.Add(tile);
+                tilesDrawn.Add(t);
+                tileFoots.Add(last);
             }
             Show(tileFiles, tileFiles.Children.Count > 0);
             FixGaps();
             ListTileFiles();
         }
 
-        UIElement TileFileContent(TileFile t, long now)
+        void CutTileFiles(int from)
         {
+            int count = tilesDrawn.Count - from;
+            tileFiles.Children.RemoveRange(from, count);
+            tilesDrawn.RemoveRange(from, count);
+            tileFoots.RemoveRange(from, count);
+        }
+
+        static string TileFoot(TileFile t, long now)
+        {
+            string foot = t.By != "" ? "By " + t.By : "";
+            if (t.UpdatedMs > 0) foot += (foot != "" ? " \u00B7 " : "") + "Updated " + Format.Ago(t.UpdatedMs, now);
+            return foot;
+        }
+
+        UIElement TileFileContent(TileFile t, long now, out TextBlock last)
+        {
+            last = CardView.MakeText(TileFoot(t, now), 11, Palette.Secondary, FontWeights.Normal);
             var box = new StackPanel();
             var head = new DockPanel { LastChildFill = true };
             bool broken = t.Problem != "";
-            TextBlock file = CardView.MakeText(broken ? "" : t.Id + ".json", 11, Palette.Secondary, FontWeights.Normal);   // Capsule's own words: whose tile this is
+            TextBlock file = CardView.MakeText(broken ? "" : t.File, 11, Palette.Secondary, FontWeights.Normal);   // Capsule's own words: whose tile this is
             file.ToolTip = "A tile from a file in your tiles folder, not from Capsule";
             DockPanel.SetDock(file, Dock.Right);
             file.Margin = new Thickness(8, 0, 0, 0);
             head.Children.Add(file);
-            TextBlock title = CardView.MakeText(broken ? t.Id + ".json" : t.Title, 13, Palette.Text, FontWeights.SemiBold);
+            TextBlock title = CardView.MakeText(broken ? t.File : t.Title, 13, Palette.Text, FontWeights.SemiBold);
             title.Margin = new Thickness(0, 0, 0, 5);
             head.Children.Add(title);
             box.Children.Add(head);
@@ -83,14 +128,8 @@ namespace Capsule
                 note.Margin = new Thickness(0, 4, 0, 0);
                 box.Children.Add(note);
             }
-            string foot = t.By != "" ? "By " + t.By : "";
-            if (t.UpdatedMs > 0) foot += (foot != "" ? " \u00B7 " : "") + "Updated " + Format.Ago(t.UpdatedMs, now);
-            if (foot != "")
-            {
-                TextBlock by = CardView.MakeText(foot, 11, Palette.Secondary, FontWeights.Normal);
-                by.Margin = new Thickness(0, 4, 0, 0);
-                box.Children.Add(by);
-            }
+            last.Margin = new Thickness(0, 4, 0, 0);
+            if (last.Text != "") box.Children.Add(last);
             return box;
         }
 
@@ -103,7 +142,7 @@ namespace Capsule
         static UIElement TileFileLead(TileFileRow row)
         {
             var box = new StackPanel { Margin = new Thickness(0, -4, 0, row.Bar.HasValue ? 4 : 8) };
-            box.Children.Add(CardView.BigNumber(row.Value, 26));
+            box.Children.Add(CardView.Wrap(CardView.BigNumber(row.Value, 26)));
             box.Children.Add(CardView.Wrap(CardView.MakeText(row.Text, 11.5, Palette.Secondary, FontWeights.Normal)));
             if (row.Bar.HasValue) box.Children.Add(CardView.Bar(row.Bar.Value, row.Color));
             return box;
@@ -114,7 +153,9 @@ namespace Capsule
             var line = new DockPanel { LastChildFill = true };
             if (row.Value != "")
             {
-                TextBlock value = CardView.MakeText(row.Value, 13, Palette.Text, FontWeights.SemiBold);
+                TextBlock value = CardView.Wrap(CardView.MakeText(row.Value, 13, Palette.Text, FontWeights.SemiBold));
+                if (row.Text != "") value.MaxWidth = PanelWidth / 2;   // the text beside it keeps its room
+                value.TextAlignment = TextAlignment.Right;
                 value.Margin = new Thickness(8, 0, 0, 0);
                 DockPanel.SetDock(value, Dock.Right);
                 line.Children.Add(value);
@@ -168,7 +209,7 @@ namespace Capsule
         void ListTileFiles()
         {
             TileFilesModel m = tileFilesModel;
-            string now = Theme.Current.GetHashCode() + "|" + string.Join("|", m.Files.Select(f => f.Id + (m.On.Contains(f.Id) ? "+" : "-") + f.Title + "\n" + f.Problem));
+            string now = Theme.Current.GetHashCode() + "|" + string.Join("|", m.Files.Select(f => f.Id + (m.On.Contains(f.Id) ? "+" : "-") + f.Title + "\n" + f.By + "\n" + f.Problem)) + "|" + m.Left;
             if (now == tileFilesListed) return;
             tileFilesListed = now;
             tileFilesList.Children.Clear();
@@ -178,16 +219,17 @@ namespace Capsule
                 bool on = m.On.Contains(id), broken = t.Problem != "";
                 // The name the tile gives itself, then its file, which only the person who put it there chose.
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                words.Children.Add(CardView.MakeText(broken ? id + ".json" : t.Title, 12.5, Palette.Text, FontWeights.Normal));
+                words.Children.Add(CardView.MakeText(broken ? t.File : t.Title, 12.5, Palette.Text, FontWeights.Normal));
                 words.Children.Add(CardView.Wrap(broken ? CardView.MakeText(t.Problem, 11, Palette.Amber, FontWeights.Normal)
-                    : CardView.MakeText(id + ".json" + (t.By != "" ? " \u00B7 By " + t.By : ""), 11, Palette.Secondary, FontWeights.Normal)));
+                    : CardView.MakeText(t.File + (t.By != "" ? " \u00B7 By " + t.By : ""), 11, Palette.Secondary, FontWeights.Normal)));
                 var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 4, 0, 4) };
-                Border s = Switch(broken ? id + ".json" : t.Title + " (" + id + ".json)", on, on || !broken, delegate { if (TileFileToggled != null) TileFileToggled(id, !on); });
+                Border s = Switch(broken ? t.File : t.Title + " (" + t.File + ")", on, on || !broken, delegate { if (TileFileToggled != null) TileFileToggled(id, !on); });
                 DockPanel.SetDock(s, Dock.Right);
                 row.Children.Add(s);
                 row.Children.Add(words);
                 tileFilesList.Children.Add(row);
             }
+            if (m.Left > 0) tileFilesList.Children.Add(CardView.Wrap(CardView.MakeText("Capsule reads up to " + TileFolder.MaxFiles + " tile files. Not read: " + m.Left, 11, Palette.Amber, FontWeights.Normal)));
             if (m.Files.Count == 0) tileFilesList.Children.Add(CardView.MakeText("No tile files yet", 12, Palette.Secondary, FontWeights.Normal));
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 4) };
             buttons.Children.Add(PillButton("Open the folder", delegate { if (TilesFolderClicked != null) TilesFolderClicked(); }));

@@ -304,7 +304,7 @@ namespace Capsule
                 if (!tileFolder.AddSample()) { Log.Info("tiles: couldn't write the sample"); return; }
                 config.TileFiles.Add("sample");   // you asked for this one, so it's on at once
                 if (!config.Save(Paths.ConfigFile)) Log.Info("tiles: couldn't write config.json; the switch holds only until Capsule restarts");
-                tileFolder.Read(Clock.NowMs(), true);
+                tileFolder.Read(Clock.NowMs(), true, config.TileFiles);
                 if (panel.IsOpen) panel.Refresh(PanelNow());
             });
             panel.View.LookChosen += look => Guard("theme", delegate
@@ -993,7 +993,7 @@ namespace Capsule
                 Clipboard = ClipTile(),
                 Ideas = ideas.Tile(),
                 NeedsYou = NeedsYouTile.From(config.RingOn("claude") ? prompts : null, config.RingOn("codex") ? codexPrompts : null, github.Current, now),
-                TileFiles = new TileFilesModel { Files = tileFolder.Read(now), On = config.TileFiles, Now = now },
+                TileFiles = new TileFilesModel { Files = tileFolder.Read(now, false, config.TileFiles), On = config.TileFiles, Left = tileFolder.Left, Now = now },
                 Quote = config.DailyQuote ? Quotes.ForDay(DateTime.Today) : null,
             };
         }

@@ -21,9 +21,10 @@ namespace Capsule
     public sealed class TileFile
     {
         public const int Version = 1, MaxRows = 8;
-        const int MaxTitle = 40, MaxText = 80, MaxValue = 24, MaxNote = 160, MaxLink = 500;
+        const int MaxTitle = 40, MaxMarks = 2, MaxText = 80, MaxValue = 24, MaxNote = 160, MaxLink = 500;
 
         public string Id = "";         // the file's name without .json: what Settings switches on, and what the tile's corner says
+        public string File { get { return Clean(Id, MaxTitle) + ".json"; } }   // to show: a refused name can hold anything
         public string Title = "", By = "", Note = "";
         public long UpdatedMs;         // 0: the file doesn't say
         public string Problem = "";    // why it can't be shown, or ""
@@ -56,7 +57,7 @@ namespace Capsule
                 if (link != null)
                 {
                     row.Link = link.AbsoluteUri;
-                    row.Host = link.IdnHost;
+                    row.Host = link.Host;
                 }
                 if (row.Text != "" || row.Value != "") t.Rows.Add(row);
             }
@@ -76,28 +77,50 @@ namespace Capsule
         }
 
         // An https link to a site by its name, or null. No user name in it ("https://bank.com@evil.com"), which is there
-        // only to mislead.
+        // only to mislead. The address it returns has the site's name in ASCII, so what is shown is what the browser gets.
         internal static Uri SafeLink(string text)
         {
             Uri uri;
             if (string.IsNullOrEmpty(text) || text.Length > MaxLink || !Uri.TryCreate(text, UriKind.Absolute, out uri)) return null;
-            return uri.Scheme == Uri.UriSchemeHttps && uri.HostNameType == UriHostNameType.Dns && uri.UserInfo == "" ? uri : null;
+            if (uri.Scheme != Uri.UriSchemeHttps || uri.HostNameType != UriHostNameType.Dns || uri.UserInfo != "") return null;
+            if (uri.Host.All(c => c < 128)) return Plain(uri);
+            try
+            {
+                // .NET turns some letters into others (stra\u00DFe.de into strasse.de) where a browser goes to another site: only
+                // a name that comes back the same is opened.
+                string ascii = uri.IdnHost;
+                if (!ascii.All(c => c < 128) || new IdnMapping().GetUnicode(ascii) != uri.Host) return null;
+                return Plain(new UriBuilder(uri) { Host = ascii }.Uri);
+            }
+            catch (UriFormatException) { return null; }   // a name with a letter that no site's name can have
+            catch (ArgumentException) { return null; }
+        }
+
+        // The link when its address starts with the site's name, in the characters such a name has, or null.
+        static Uri Plain(Uri uri)
+        {
+            return uri.Host.All(c => c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.')
+                && uri.AbsoluteUri.StartsWith("https://" + uri.Host, StringComparison.Ordinal) ? uri : null;
         }
 
         // A text or a number as one line of at most max characters, without control characters or the invisible marks that can
-        // turn text round.
+        // turn text round, and with no more than MaxMarks accents on a letter: a pile of them covers the lines around it.
         internal static string Clean(object value, int max)
         {
             double? n = Json.Num(value);
             string s = n.HasValue ? n.Value.ToString("0.##", CultureInfo.InvariantCulture) : Json.Str(value) ?? "";
             var line = new StringBuilder();
+            int marks = 0;
             foreach (char c in s)
             {
+                UnicodeCategory kind = char.GetUnicodeCategory(c);
+                marks = kind == UnicodeCategory.NonSpacingMark || kind == UnicodeCategory.EnclosingMark ? marks + 1 : 0;
+                if (marks > MaxMarks) continue;
                 if (char.IsWhiteSpace(c))
                 {
                     if (line.Length > 0 && line[line.Length - 1] != ' ') line.Append(' ');
                 }
-                else if (!char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format) line.Append(c);
+                else if (!char.IsControl(c) && kind != UnicodeCategory.Format) line.Append(c);
                 if (line.Length > max + 1) break;
             }
             string t = line.ToString().TrimEnd();
@@ -127,17 +150,27 @@ namespace Capsule
 
         public TileFolder(string dir) { this.dir = dir; }
 
-        // Every tile file there is, in the order of their names, switched on or not. force: look now, however recently it was.
-        public List<TileFile> Read(long now, bool force = false)
+        public int Left { get; private set; }   // how many files there are past the first MaxFiles
+
+        // Every tile file there is, in the order of their names, switched on or not. With more than MaxFiles, the ones in `on`
+        // come first, then the ones with a name that can be used. force: look now, however recently it was.
+        public List<TileFile> Read(long now, bool force = false, ICollection<string> on = null)
         {
             if (!force && now >= readMs && now - readMs < RecheckMs) return tiles;
             readMs = now;
             var next = new Dictionary<string, Seen>();
             try
             {
+                int left = 0;
                 if (Directory.Exists(dir))
-                    foreach (FileInfo file in new DirectoryInfo(dir).GetFiles("*.json").Where(f => f.Extension.ToLowerInvariant() == ".json" && IsId(IdOf(f))).OrderBy(f => f.Name, StringComparer.Ordinal).Take(MaxFiles))
+                {
+                    List<FileInfo> files = new DirectoryInfo(dir).GetFiles("*.json").Where(f => f.Extension.ToLowerInvariant() == ".json").ToList();
+                    foreach (FileInfo file in files.OrderBy(f => on != null && on.Contains(IdOf(f)) ? 0 : IsId(IdOf(f)) ? 1 : 2).ThenBy(f => f.Name, StringComparer.Ordinal)
+                        .Take(MaxFiles).OrderBy(f => f.Name, StringComparer.Ordinal))
                         next[IdOf(file)] = Look(file);
+                    left = Math.Max(0, files.Count - MaxFiles);
+                }
+                Left = left;
             }
             catch (IOException) { return tiles; }                   // busy just now: what was read last stays
             catch (UnauthorizedAccessException) { return tiles; }
@@ -152,13 +185,22 @@ namespace Capsule
             Seen old;
             if (seen.TryGetValue(id, out old) && old.Written == file.LastWriteTimeUtc && old.Length == file.Length) return old;
             var s = new Seen { Written = file.LastWriteTimeUtc, Length = file.Length };
-            if ((file.Attributes & FileAttributes.ReparsePoint) != 0) s.Tile = new TileFile { Id = id, Title = id }.Broken("This is a link to another file");
+            if (!IsId(id)) s.Tile = new TileFile { Id = id, Title = id }.Broken("Rename this file: only letters, digits, - and _, up to 40");
+            else if ((file.Attributes & FileAttributes.ReparsePoint) != 0) s.Tile = new TileFile { Id = id, Title = id }.Broken("This is a link to another file");
             else if (file.Length > MaxBytes) s.Tile = new TileFile { Id = id, Title = id }.Broken("This file is over 32 KB");
             else
             {
                 string text = Files.ReadText(file.FullName);
                 if (text == null && old != null) return old;        // being written: look again next time
-                s.Tile = TileFile.Parse(id, text);
+                if (text == null)
+                {
+                    s.Length = -1;                                  // no file's length, so this one is looked at again too
+                    s.Tile = new TileFile { Id = id, Title = id }.Broken("Another program is using this file");
+                    return s;
+                }
+                // Whatever is in it, one file never keeps the panel from opening.
+                try { s.Tile = TileFile.Parse(id, text); }
+                catch (Exception) { s.Tile = new TileFile { Id = id, Title = id }.Broken("This file can't be read"); }
             }
             return s;
         }
@@ -203,6 +245,7 @@ namespace Capsule
     {
         public List<TileFile> Files = new List<TileFile>();
         public HashSet<string> On = new HashSet<string>();
+        public int Left;               // files past the most Capsule reads
         public long Now;
     }
 }

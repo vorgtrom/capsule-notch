@@ -657,12 +657,13 @@ folder**), switch it on in the same place, and it shows on the **Tiles** tab. **
 
 Only `capsule_tile` and `title` are required. A tile has up to 8 rows. If the first row's value is a short number, such as
 `18.2` or `3 of 5`, the tile shows it large. `bar` is 0 to 100, in `green`, `yellow`, `red` or
-grey. File names use letters, digits, `-` and `_`. Capsule reads up to 20 files of 32 KB each.
+grey. File names use letters, digits, `-` and `_`. Capsule reads up to 20 files of 32 KB each, the ones you switched on
+first, and Settings says why a file isn't shown.
 
 **A tile file can't run anything.** Capsule reads its text, numbers and links and draws them itself. It doesn't fetch
 anything for a tile, and a tile can't reach your sign-ins or answer a request. Only `https` links open, only when you
 click, and each one shows the site it really goes to. A new file stays off until you switch it on, and every tile names
-its file in its corner.
+its file in its corner. The switch goes with the file's name: another file put there under the same name is on too.
 
 **To keep a tile up to date,** have a script of your own write the file again; Capsule shows the change within a few
 seconds while the panel is open. Write a temporary file and rename it over the old one, so Capsule never reads half of

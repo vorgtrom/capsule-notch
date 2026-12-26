@@ -23,7 +23,12 @@ namespace Capsule
             ReadsTheFolder();
             TheSample();
             ChoicesAreKept();
+            ALockedFileIsReadLater();
+            OneBadFileStopsNothing();
+            SwitchedOnFilesComeFirst();
             OnlySwitchedOnTilesShow();
+            UnchangedTilesStay();
+            WideValuesLeaveRoom();
             ALinkSaysWhereItGoes();
             SettingsListsEveryFile();
         }
@@ -61,6 +66,10 @@ namespace Capsule
             TestRunner.Eq("https://example.com/a?b=1", TileFile.SafeLink("https://example.com/a?b=1").AbsoluteUri, "an ordinary https link is");
             TileFile t = TileFile.Parse("links", "{\"capsule_tile\":1,\"title\":\"L\",\"rows\":[{\"text\":\"claude.ai\",\"link\":\"https://\\u0441laude.ai/\"},{\"text\":\"run\",\"link\":\"file:///c:/x.exe\"}]}");
             TestRunner.Check(t.Rows[0].Host.StartsWith("xn--") || t.Rows[0].Link == "", "a look-alike letter in a site's name shows, or the link is refused: " + t.Rows[0].Host);
+            foreach (string bad in new[] { "https://\u0378.com/", "https://xn--\u0441.com/", "https://stra\u00DFe.de/", "https://a\u200Db.com/", "https://i\u037Eh.com/", "https://@evil.com/" })
+                TestRunner.Check(TileFile.SafeLink(bad) == null, "a name that is broken, or that browsers read differently, isn't opened: " + bad);
+            Uri city = TileFile.SafeLink("https://m\u00FCnchen.de:8443/a?b=1#c");
+            TestRunner.Check(city != null && city.AbsoluteUri == "https://xn--mnchen-3ya.de:8443/a?b=1#c", "the browser gets the very name that is shown");
             TestRunner.Check(t.Rows[1].Link == "" && t.Rows[1].Text == "run", "a row with a refused link is plain text");
         }
 
@@ -71,6 +80,7 @@ namespace Capsule
             TestRunner.Eq("abcd\u2026", TileFile.Clean("abcdefgh", 5), "cut to its length");
             TestRunner.Eq("abc\u2026", TileFile.Clean("abc\U0001F600defgh", 5), "never through the middle of an emoji");
             TestRunner.Eq("", TileFile.Clean(new object[0], 5), "only text and numbers");
+            TestRunner.Eq("a\u0301\u0323b\u0301", TileFile.Clean("a\u0301\u0323\u0336\u0489\u20DDb\u0301", 40), "no pile of accents on a letter");
         }
 
         static void ReadsTheFolder()
@@ -88,7 +98,8 @@ namespace Capsule
             File.WriteAllText(Path.Combine(dir, "big.json"), "{\"capsule_tile\":1,\"title\":\"Big\"," + new string(' ', TileFolder.MaxBytes) + "\"by\":\"x\"}");
             TestRunner.Eq(0, folder.Read(Now + 100).Count, "not read again at once");
             List<TileFile> read = folder.Read(Now + 5000);
-            TestRunner.Eq("a,b,big", string.Join(",", read.Select(t => t.Id).OrderBy(i => i)), "the .json files with plain names");
+            TestRunner.Eq("a,b,big,not a name", string.Join(",", read.Select(t => t.Id).OrderBy(i => i)), "the .json files");
+            TestRunner.Check(read.Find(t => t.Id == "not a name").Problem.Contains("Rename"), "one with a name that can't be used says so");
             TestRunner.Check(read.Find(t => t.Id == "big").Problem.Contains("32 KB"), "a file that is too big isn't read");
             TileFile a = read.Find(t => t.Id == "a");
             TestRunner.Check(ReferenceEquals(a, folder.Read(Now + 10000).Find(t => t.Id == "a")), "an unchanged file isn't read again");
@@ -98,6 +109,86 @@ namespace Capsule
             TestRunner.Check(!folder.Read(Now + 20000).Exists(t => t.Id == "a"), "and a deleted one is gone");
             for (int i = 0; i < 30; i++) File.WriteAllText(Path.Combine(dir, "many" + i + ".json"), "{\"capsule_tile\":1,\"title\":\"M\"}");
             TestRunner.Eq(TileFolder.MaxFiles, folder.Read(Now + 25000).Count, "no more than twenty files");
+        }
+
+        static string NewFolder()
+        {
+            string dir = Path.Combine(TestRunner.NewTempDir(), "tiles");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        static void ALockedFileIsReadLater()
+        {
+            string dir = NewFolder(), path = Path.Combine(dir, "golf.json");
+            File.WriteAllText(path, "{\"capsule_tile\":1,\"title\":\"Golf\"}");
+            var folder = new TileFolder(dir);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                TestRunner.Check(folder.Read(Now)[0].Problem.Contains("Another program"), "a file another program holds says so");
+            TestRunner.Eq("", folder.Read(Now + 5000)[0].Problem, "and is read once it's free, though it didn't change");
+        }
+
+        static void OneBadFileStopsNothing()
+        {
+            string dir = NewFolder();
+            File.WriteAllText(Path.Combine(dir, "good.json"), "{\"capsule_tile\":1,\"title\":\"Good\"}");
+            File.WriteAllText(Path.Combine(dir, "odd.json"), "{\"capsule_tile\":1,\"title\":\"Odd\",\"rows\":[{\"text\":\"x\",\"link\":\"https://\\u0378.com/\"}]}");
+            List<TileFile> read = new TileFolder(dir).Read(Now);
+            TestRunner.Check(read.Count == 2 && read[0].Title == "Good" && read[1].Rows[0].Link == "", "a link .NET can't read leaves its row as text, and the rest as it was");
+        }
+
+        static void SwitchedOnFilesComeFirst()
+        {
+            string dir = NewFolder();
+            for (int i = 0; i < 25; i++) File.WriteAllText(Path.Combine(dir, "a" + i + ".json"), "{\"capsule_tile\":1,\"title\":\"A\"}");
+            File.WriteAllText(Path.Combine(dir, "zed.json"), "{\"capsule_tile\":1,\"title\":\"Zed\"}");
+            var folder = new TileFolder(dir);
+            List<TileFile> read = folder.Read(Now, false, new[] { "zed" });
+            TestRunner.Check(read.Count == TileFolder.MaxFiles && read.Last().Id == "zed", "one you switched on is never crowded out");
+            TestRunner.Eq(6, folder.Left, "and the rest are counted");
+            PanelModel m = Sample("golf");
+            m.TileFiles.Left = 6;
+            var view = new PanelView();
+            view.Update(m);
+            view.ShowSettings(false, "", HotkeyText.Default);
+            view.ShowEverySetting();
+            Lay(view);
+            TestRunner.Check(Find(view, "Capsule reads up to 20 tile files. Not read: 6") != null, "which Settings says");
+        }
+
+        static void UnchangedTilesStay()
+        {
+            var view = new PanelView();
+            PanelModel m = Sample("golf", "broken");
+            view.Update(m);
+            view.SelectTab("tiles");
+            Lay(view);
+            Border link = Named(view, "Your bank, opens evil.example");
+            m.TileFiles.Now += 60 * 60 * 1000;
+            m.TileFiles.Files[1] = TileFile.Parse("broken", "{\"capsule_tile\":1,\"title\":\"Mended\"}");
+            view.Update(m);
+            Lay(view);
+            TestRunner.Check(link != null && link == Named(view, "Your bank, opens evil.example"), "a tile whose file didn't change isn't drawn again, so the keyboard stays on its link");
+            TestRunner.Check(Find(view, "By Alex \u00B7 Updated 2 hr ago") != null, "but its age moves on");
+            TestRunner.Check(Find(view, "Mended") != null && Find(view, "This file isn't readable JSON") == null, "and one that changed is");
+            m.TileFiles.Files.Insert(0, TileFile.Parse("first", "{\"capsule_tile\":1,\"title\":\"First\"}"));
+            m.TileFiles.On.Add("first");
+            m.TileFiles.On.Remove("broken");
+            view.Update(m);
+            Lay(view);
+            TestRunner.Check(Find(view, "First") != null && Named(view, "Your bank, opens evil.example") != null && Find(view, "Mended") == null, "and one can come and another go");
+        }
+
+        static void WideValuesLeaveRoom()
+        {
+            var view = new PanelView();
+            PanelModel m = Sample("wide");
+            m.TileFiles.Files.Add(TileFile.Parse("wide", "{\"capsule_tile\":1,\"title\":\"Wide\",\"rows\":[{\"text\":\"Some ordinary words\",\"value\":\"" + new string('W', 24) + "\"}]}"));
+            view.Update(m);
+            view.SelectTab("tiles");
+            Lay(view);
+            TextBlock words = Find(view, "Some ordinary words");
+            TestRunner.Check(words != null && words.ActualWidth > 80 && words.ActualHeight < 60, "a wide value leaves the text beside it room");
         }
 
         static void TheSample()
