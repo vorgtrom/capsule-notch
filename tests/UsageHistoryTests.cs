@@ -20,6 +20,7 @@ namespace Capsule
             ReadsClaudeReplies();
             ReadsCodexTurns();
             KeepsNoText();
+            TheByteCheckAgreesWithTheParsers();
         }
 
         static List<string> Lines(string fixture) { return TestRunner.Fixture(fixture).Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l != "").ToList(); }
@@ -53,6 +54,23 @@ namespace Capsule
             TestRunner.Check(e.All(x => x.Key.StartsWith(UsageLogs.CodexKeyPrefix)), "a Codex entry is keyed by its running total");
             TestRunner.Check(e[1].Key != e[2].Key, "different turns, different keys");
             TestRunner.Eq(4600L, state.Totals[0], "the running total is remembered for the next scan");
+        }
+
+        // A line the byte check drops must be one the parser would have dropped too, or its tokens go uncounted.
+        static void TheByteCheckAgreesWithTheParsers()
+        {
+            var lines = Lines("claude-transcript.jsonl").Concat(Lines("codex-usage-rollout.jsonl")).ToList();
+            lines.AddRange(new[] { "", "\"", "usage", "\"usage\"", "\"usage\"\"assistant\"", "\"assistant\"é\"usage\"", "\"assistant\" \"usage", "x\"token_count\"", "\"token_count", "tttt\"turn_context\"", "\"session_meta\"\"" });
+            foreach (string line in lines)
+            {
+                bool claude = line.Contains("\"usage\"") && line.Contains("\"assistant\"");
+                bool codex = line.Contains("\"token_count\"") || line.Contains("\"turn_context\"") || line.Contains("\"session_meta\"");
+                // With text on both sides: a match must not reach into the next line, or start in the one before.
+                byte[] bytes = Files.Utf8.GetBytes("\"us\"" + line + "\"age\"");
+                int start = 4, end = bytes.Length - 5;
+                TestRunner.Eq(claude, UsageLogs.MayBeClaude(bytes, start, end), "Claude byte check: " + line.Substring(0, Math.Min(40, line.Length)));
+                TestRunner.Eq(codex, UsageLogs.MayBeCodex(bytes, start, end), "Codex byte check: " + line.Substring(0, Math.Min(40, line.Length)));
+            }
         }
 
         static void KeepsNoText()

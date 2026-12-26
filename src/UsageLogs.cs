@@ -44,6 +44,38 @@ namespace Capsule
     {
         public const string CodexKeyPrefix = "cx:";
 
+        static readonly byte[] Usage = Ascii("\"usage\""), Assistant = Ascii("\"assistant\""), TurnContext = Ascii("\"turn_context\""),
+            SessionMeta = Ascii("\"session_meta\""), TokenCount = Ascii("\"token_count\"");
+
+        static byte[] Ascii(string s) { return System.Text.Encoding.ASCII.GetBytes(s); }
+
+        // The first check ParseClaude and ParseCodex make, on the line's bytes: most of a log is long lines neither wants,
+        // and this way they never become strings. Keep each the same as its parser's own check.
+        internal static bool MayBeClaude(byte[] log, int start, int end)
+        {
+            return Contains(log, start, end, Usage) && Contains(log, start, end, Assistant);
+        }
+
+        internal static bool MayBeCodex(byte[] log, int start, int end)
+        {
+            return Contains(log, start, end, TokenCount) || Contains(log, start, end, TurnContext) || Contains(log, start, end, SessionMeta);
+        }
+
+        static bool Contains(byte[] log, int start, int end, byte[] word)
+        {
+            // Looks for the word's second byte: its first is a quote, which is everywhere in JSON.
+            for (int from = start + 1; ; from++)
+            {
+                int room = end - word.Length + 2 - from;
+                int at = room <= 0 ? -1 : Array.IndexOf(log, word[1], from, room);
+                if (at < 0) return false;
+                int i = 0;
+                while (i < word.Length && log[at - 1 + i] == word[i]) i++;
+                if (i == word.Length) return true;
+                from = at;
+            }
+        }
+
         // A Claude Code transcript line: an assistant reply with usage, or null.
         public static UsageEntry ParseClaude(string line) { return ParseClaude(line, true); }
 
