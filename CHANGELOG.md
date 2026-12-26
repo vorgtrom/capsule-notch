@@ -3,7 +3,7 @@
 Each version's notes, newest first. The [Releases page](https://github.com/vorgtrom/capsule-notch/releases) has the
 download for each one. A release takes its notes from its section here.
 
-## Unreleased
+## v1.18.0
 
 - **A quote of the day.** The foot of the panel shows one line a day, with who wrote it and the book it's from. There are
   56, all from books in the public domain and checked against them. They ship inside Capsule, so nothing is
@@ -20,6 +20,8 @@ download for each one. A release takes its notes from its section here.
   to check and send.
 - **The API value counts the newest models.** Claude Opus 5.6 and Sonnet 5.6, and GPT-6.2 and 6.3, had no price in
   Capsule, so their use was left out and the total looked stuck.
+- **Lighter in the background.** Capsule reads Claude's logs faster, writes its usage files less often, and no longer
+  runs a hidden animation while the capsule is slim.
 
 ## v1.17.1
 
