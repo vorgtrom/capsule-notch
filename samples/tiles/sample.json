@@ -1,0 +1,11 @@
+{
+  "capsule_tile": 1,
+  "title": "Golf",
+  "by": "the Capsule project",
+  "rows": [
+    { "text": "Handicap", "value": "18.2" },
+    { "text": "Range sessions this week", "value": "3 of 5", "bar": 60, "color": "green" },
+    { "text": "How to make a tile", "link": "https://github.com/vorgtrom/capsule-notch#tiles-from-other-people" }
+  ],
+  "note": "Edit sample.json in the tiles folder and this tile changes."
+}

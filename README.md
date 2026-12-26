@@ -153,7 +153,7 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
 - **General:** the theme, the capsule's own options (Slim capsule, Start with Windows, Sounds, Quote of the
   day, Limit alerts, Remind me of an unused weekly limit, Notify when long turns finish, Clipboard history), which tab
   the panel opens on, the rings, and the focus lengths.
-- **Connections:** Google Calendar, Weather, GitHub checks and Ideas → Notion, one line each with how it stands
+- **Connections:** Google Calendar, Weather, GitHub checks, Ideas → Notion and Tiles, one line each with how it stands
   ("Off", your city, "Connected"). Click one to set it up.
 - **Keys:** the shortcuts for the panel and Ideas, Capture, and Mute microphone.
 
@@ -166,7 +166,7 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
 
 **Tabs.** The panel shows one group at a time, picked from the row of icons under its header: **Home** (Claude,
 Codex, Needs you, Ask Claude and your sessions), then **Calendar**, **Weather**, **Music**, **Focus**, **Clipboard**,
-**Shelf** and **Ideas**. A tab shows only while it has something in it, such as Music while a song plays.
+**Shelf**, **Ideas** and **Tiles**. A tab shows only while it has something in it, such as Music while a song plays.
 Ctrl+Alt+N opens Ideas, and dragging a file onto the capsule opens Shelf. Tab to the icons and press Enter or Space
 to pick one with the keyboard.
 
@@ -634,6 +634,42 @@ can't be written to disk yet stays in memory and is retried, and the tile says s
 kept as `ideas-queue.json.unreadable-<time>`. Very rarely an idea reaches Notion twice, for example when Notion's reply
 was lost.
 
+### Tiles from other people
+
+A tile can be a file. Put a `.json` file in `%USERPROFILE%\.capsule\tiles\` (**Settings → Connections → Tiles → Open the
+folder**), switch it on in the same place, and it shows on the **Tiles** tab. **Add a sample** writes
+[one to start from](samples/tiles/sample.json):
+
+```json
+{
+  "capsule_tile": 1,
+  "title": "Golf",
+  "by": "Alex",
+  "rows": [
+    { "text": "Handicap", "value": "18.2" },
+    { "text": "Range sessions", "value": "3 of 5", "bar": 60, "color": "green" },
+    { "text": "Book a tee time", "link": "https://example.com/tee-times" }
+  ],
+  "note": "Resets on Sunday",
+  "updated": "2026-12-26T10:00:00Z"
+}
+```
+
+Only `capsule_tile` and `title` are required. A tile has up to 8 rows. If the first row's value is a short number, such as
+`18.2` or `3 of 5`, the tile shows it large. `bar` is 0 to 100, in `green`, `yellow`, `red` or
+grey. File names use letters, digits, `-` and `_`. Capsule reads up to 20 files of 32 KB each, the ones you switched on
+first, and Settings says why a file isn't shown.
+
+**A tile file can't run anything.** Capsule reads its text, numbers and links and draws them itself. It doesn't fetch
+anything for a tile, and a tile can't reach your sign-ins or answer a request. Only `https` links open, only when you
+click, and each one shows the site it really goes to. A new file stays off until you switch it on, and every tile names
+its file in its corner. The switch goes with the file's name: another file put there under the same name is on too.
+
+**To keep a tile up to date,** have a script of your own write the file again; Capsule shows the change within a few
+seconds while the panel is open. Write a temporary file and rename it over the old one, so Capsule never reads half of
+it. That script is an ordinary program with your rights, so read one before you run it. Sharing a tile as its file alone
+is the safe way.
+
 ## What it reads, and where it connects
 
 | Tool | Reads | Connects to |
@@ -647,6 +683,7 @@ was lost.
 | Microphone | whether the default microphones are muted | nothing |
 | Copy text | the area you drag over, read by Windows' text recognition on this PC | nothing |
 | Ask Claude | the prompt you type, handed to the Claude app as a `claude://` link; never logged or kept | nothing; the Claude app opens it |
+| Tiles | the `.json` files in `.capsule\tiles` | nothing; a link you click opens in your browser |
 | Updates (downloaded copies only) | nothing | `api.github.com`: the latest release's version number, once a day |
 | Google Calendar | the link, or the sign-in and client secret, you saved | with the link: `calendar.google.com` (the calendar's file); signed in: `oauth2.googleapis.com` (sign-in, renewing it, sign-out), `www.googleapis.com` (your calendar list and events, and adding, changing or deleting one) and `tasks.googleapis.com` (your tasks, and adding, ticking, renaming or deleting one) |
 | Weather | the place name you search for and the saved place label, coordinates rounded to two decimals, and units | `geocoding-api.open-meteo.com` (your query and UI language when you click Find), `api.open-meteo.com` (rounded latitude and longitude and temperature unit, only once you select a place) |
@@ -712,8 +749,8 @@ redirects, so a request can't end up anywhere else.
 - The **update check** sends nothing about you. A Capsule you built yourself never checks.
 
 **Capsule's own files** are in `%USERPROFILE%\.capsule\`: settings (`config.json`), the last readings, session status
-files, usage history and samples, the encrypted secrets, the ideas queue, the focus timer, the staged hook in `bin`,
-and a log. They're deliberately not under AppData: the Claude desktop app runs Claude Code, and so the hook, inside a
+files, usage history and samples, the encrypted secrets, the ideas queue, the focus timer, your tile files, the staged
+hook in `bin`, and a log. They're deliberately not under AppData: the Claude desktop app runs Claude Code, and so the hook, inside a
 Windows app package, and Windows would redirect AppData writes from there to a private copy Capsule can't see.
 
 ## Update

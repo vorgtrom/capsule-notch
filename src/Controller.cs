@@ -90,6 +90,7 @@ namespace Capsule
         bool codexWorking, codexChecking;   // a Codex turn is running; a check of Codex's logs is under way
         string codexFault;                  // the exception type the last logged fault of that check had: logged once, not every 2 s
         int notionChecks;   // counts the clicks on Save and test, so that only the latest one's result is shown
+        readonly TileFolder tileFolder = new TileFolder(Paths.TilesDir);
         bool blurWorks;   // live blur is available on this PC and its windows could be made
         bool disposed;    // on the way out: nothing is drawn any more
         int hoverCell = -1, cardCell = -1;
@@ -281,6 +282,31 @@ namespace Capsule
                 try { return Autostart.IsEnabled(); }
                 catch (Exception) { return false; }
             };
+            panel.View.TileFileToggled += (id, on) => Guard("tiles", delegate
+            {
+                if (on) config.TileFiles.Add(id);
+                else config.TileFiles.Remove(id);
+                if (!config.Save(Paths.ConfigFile)) Log.Info("tiles: couldn't write config.json; the switch holds only until Capsule restarts");
+                if (panel.IsOpen) panel.Refresh(PanelNow());
+            });
+            panel.View.TileLinkClicked += row => Guard("tile link", delegate
+            {
+                Uri uri = TileFile.SafeLink(row.Link);   // https only, checked again right before it opens
+                if (uri != null) System.Diagnostics.Process.Start(uri.AbsoluteUri);
+            });
+            panel.View.TilesFolderClicked += () => Guard("tiles folder", delegate
+            {
+                System.IO.Directory.CreateDirectory(Paths.TilesDir);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + Paths.TilesDir + "\"");
+            });
+            panel.View.SampleTileClicked += () => Guard("sample tile", delegate
+            {
+                if (!tileFolder.AddSample()) { Log.Info("tiles: couldn't write the sample"); return; }
+                config.TileFiles.Add("sample");   // you asked for this one, so it's on at once
+                if (!config.Save(Paths.ConfigFile)) Log.Info("tiles: couldn't write config.json; the switch holds only until Capsule restarts");
+                tileFolder.Read(Clock.NowMs(), true, config.TileFiles);
+                if (panel.IsOpen) panel.Refresh(PanelNow());
+            });
             panel.View.LookChosen += look => Guard("theme", delegate
             {
                 config.Look = Theme.NormalizeLook(look);
@@ -967,6 +993,7 @@ namespace Capsule
                 Clipboard = ClipTile(),
                 Ideas = ideas.Tile(),
                 NeedsYou = NeedsYouTile.From(config.RingOn("claude") ? prompts : null, config.RingOn("codex") ? codexPrompts : null, github.Current, now),
+                TileFiles = new TileFilesModel { Files = tileFolder.Read(now, false, config.TileFiles), On = config.TileFiles, Left = tileFolder.Left, Now = now },
                 Quote = config.DailyQuote ? Quotes.ForDay(DateTime.Today) : null,
             };
         }

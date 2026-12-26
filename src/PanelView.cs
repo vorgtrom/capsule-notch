@@ -57,6 +57,7 @@ namespace Capsule
             new[] { "clipboard", "\uE77F", "Clipboard" },
             new[] { "shelf", "\uE8B7", "Shelf" },
             new[] { "ideas", "\uEA80", "Ideas" },
+            new[] { "tiles", "\uEA86", "Tiles" },
         };
         readonly Dictionary<UIElement, string> tileTab = new Dictionary<UIElement, string>();
         readonly Dictionary<UIElement, bool> wanted = new Dictionary<UIElement, bool>();   // shown by its model, whatever the tab
@@ -183,7 +184,7 @@ namespace Capsule
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Gap) });
             tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (int i = 0; i < 25; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
+            for (int i = 0; i < 27; i++) tiles.RowDefinitions.Add(new RowDefinition { Height = i % 2 == 1 ? new GridLength(Gap) : GridLength.Auto });
             Place(claudeTile, 0, 0, 1);
             Place(codexTile, 0, 2, 1);
             Place(needsYouTile, 2, 0, 3);
@@ -214,6 +215,7 @@ namespace Capsule
             tileTab[clipTile] = "clipboard";
             tileTab[shelfTile] = "shelf";
             tileTab[ideasTile] = "ideas";
+            PlaceTileFiles(26);
             wanted[shelfTile] = true;   // the shelf and Ideas are always there
             wanted[ideasTile] = true;
             RefreshTabBar();
@@ -478,6 +480,7 @@ namespace Capsule
             TintMusic(true);
             BuildPageButtons();   // the settings pages' pills, in the new colours
             BuildLooks();
+            ListTileFiles();
             ShowSettingsPage(settingsPage);
             tabBar.Children.Clear();   // the tab icons, in the new colours
             tabButtons.Clear();
@@ -542,6 +545,7 @@ namespace Capsule
             UpdateNeedsYou(m.NeedsYou);
             UpdateFocus(m.Focus);
             UpdateClipboard(m.Clipboard);
+            UpdateTileFiles(m.TileFiles);
             UpdateQuote(m.Quote);
             UpdateMusic(m.Music);
             TellMonth();
@@ -716,9 +720,9 @@ namespace Capsule
                 {
                     string key = t[0];
                     var icon = new TextBlock { Text = t[1], FontFamily = new FontFamily(IconFont), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                    Border b = Button(icon, delegate { SelectTab(key); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(9, 7, 9, 7));
+                    Border b = Button(icon, delegate { SelectTab(key); }, Brushes.Transparent, NotchView.Brush(Palette.Track), new Thickness(8, 7, 8, 7));
                     b.ToolTip = t[2];
-                    b.Margin = new Thickness(0, 0, 4, 0);
+                    b.Margin = new Thickness(0, 0, 2, 0);   // all nine fit on the panel
                     b.Focusable = true;
                     b.FocusVisualStyle = null;
                     b.BorderThickness = new Thickness(1);
@@ -957,6 +961,8 @@ namespace Capsule
             save.Children.Add(notionResult);
             notion.Children.Add(save);
             connectionsPage.Children.Add(Connection("notion", "Ideas → Notion", notion));
+            connectionsPage.Children.Add(Connection("tiles", "Tiles", BuildTileFiles()));
+            ListTileFiles();
 
             var ideasKey = new StackPanel { Margin = new Thickness(Pad + 4, 0, Pad + 4, 0) };
             ideasKey.Children.Add(Section("Panel and Ideas"));

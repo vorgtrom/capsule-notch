@@ -77,6 +77,7 @@ namespace Capsule
             Run("Ideas", IdeasTests.Run);
             Run("PanelView", PanelViewTests.Run);
             Run("Quotes", QuotesTests.Run);
+            Run("TileFiles", TileFilesTests.Run);
             Run("NeedsYou", NeedsYouTests.Run);
             Run("GitHubMonitor", GitHubMonitorTests.Run);
             Run("Hotkey", HotkeyTests.Run);
