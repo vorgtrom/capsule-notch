@@ -15,6 +15,7 @@ namespace Capsule
             Cache();
             AfterFocus();
             FinishedTurn();
+            FinishedAfterSilence();
             FinishedAfterRestart();
             FinishedSetting();
         }
@@ -54,6 +55,47 @@ namespace Capsule
             alerts.Check(Snapshot(States.Working, Now + 6 * Minute), true, false, () => false);
             alerts.Check(empty, true, false, () => false);
             TestRunner.Eq(0, alerts.Check(Snapshot(States.Done, Now + 12 * Minute), true, false, () => false).Count, "a removed session loses its timer");
+        }
+
+        static void FinishedAfterSilence()
+        {
+            string dir = TestRunner.NewTempDir();
+            File.WriteAllText(Path.Combine(dir, "s1.json"), Snapshot(States.Working, Now)[0].ToJson());
+            var working = Sessions.Load(dir, Now);
+            var silent = Sessions.Load(dir, Now + 31 * Minute);
+            var done = Snapshot(States.Done, Now + 32 * Minute);
+            TestRunner.Eq(States.Idle, silent[0].State, "the UI still treats a silent session as idle");
+
+            var alerts = new FinishedAlerts(new SessionStatus[0]);
+            alerts.Check(working, true, false, () => false);
+            alerts.Check(silent, true, false, () => false);
+            alerts.Check(silent, true, false, () => false);
+            TestRunner.Eq("capsule finished after 32 min", string.Join("", alerts.Check(done, true, false, () => false)),
+                "repeated idle polls of the same working event keep the timer");
+            TestRunner.Eq(0, alerts.Check(done, true, false, () => false).Count, "a late completion alerts only once");
+
+            alerts.Check(working, true, false, () => false);
+            alerts.Check(silent, true, false, () => false);
+            alerts.Check(Snapshot(States.Stopped, Now + 31 * Minute), true, false, () => false);
+            TestRunner.Eq(0, alerts.Check(done, true, false, () => false).Count, "a stop clears the silent turn");
+
+            alerts.Check(working, true, false, () => false);
+            alerts.Check(silent, true, false, () => false);
+            var resumed = Snapshot(States.Working, Now + 31 * Minute);
+            resumed[0].Event = "PostToolUse";
+            alerts.Check(resumed, true, false, () => false);
+            TestRunner.Eq(1, alerts.Check(done, true, false, () => false).Count, "a tool finishing after silence is still the same turn");
+
+            alerts.Check(working, true, false, () => false);
+            alerts.Check(Snapshot(States.Idle, Now + 31 * Minute), true, false, () => false);
+            TestRunner.Eq(0, alerts.Check(done, true, false, () => false).Count, "an actual idle event clears the timer");
+
+            alerts.Check(working, true, false, () => false);
+            alerts.Check(silent, true, false, () => false);
+            var next = Snapshot(States.Working, Now + 31 * Minute);
+            next[0].Event = "UserPromptSubmit";
+            alerts.Check(next, true, false, () => false);
+            TestRunner.Eq(0, alerts.Check(done, true, false, () => false).Count, "a new prompt cannot inherit the silent turn");
         }
 
         static void FinishedAfterRestart()

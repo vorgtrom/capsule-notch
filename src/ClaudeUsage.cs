@@ -236,11 +236,10 @@ namespace Capsule
                 long resets = Clock.ParseIsoMs(Json.Str(Json.Get(item, "resets_at")));
                 if (kind == null || !percent.HasValue || resets <= 0) continue;
                 string id = KindToId(kind);
-                string label = LabelFor(id);
-                double used = percent.Value;
-                bool twin = list.Any(w => w.Id == id || w.Label == label
-                    || (w.ResetsAtMs / 1000 == resets / 1000 && Math.Abs(w.Used - used) < 0.5));
-                if (!twin) list.Add(new LimitWindow { Id = id, Label = label, Used = Clamp(used), ResetsAtMs = resets });
+                // Named fields take precedence over aliases for the same reset, as in the pace history.
+                long minute = SampleStore.Minute(resets);
+                if (list.Any(w => w.Id == id && SampleStore.Minute(w.ResetsAtMs) == minute)) continue;
+                list.Add(new LimitWindow { Id = id, Label = LabelFor(id), Used = Clamp(percent.Value), ResetsAtMs = resets });
             }
             return list;
         }

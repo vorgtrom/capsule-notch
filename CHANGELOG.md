@@ -3,6 +3,12 @@
 Each version's notes, newest first. The [Releases page](https://github.com/vorgtrom/capsule-notch/releases) has the
 download for each one. A release takes its notes from its section here.
 
+## Unreleased
+
+- Weekly limits with different reset times now appear separately. Each keeps its own usage history.
+- A turn that goes quiet for more than 30 minutes can still notify you when it finishes.
+- Clipboard previews keep emoji intact at the end of a shortened line.
+
 ## v1.18.0
 
 - **A quote of the day.** The foot of the panel shows one line a day, with who wrote it and the book it's from. There are
