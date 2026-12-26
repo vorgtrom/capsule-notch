@@ -11,6 +11,7 @@ namespace Capsule
             ParsesTypesAndKeepsKeyOrder();
             GetWalksNestedObjects();
             WritesIndentedJson();
+            WritesCompactJson();
             WritesEscapesAndRoundTrips();
             TryParseReturnsNullForBadInput();
             AtomicWriteCreatesAndReplaces();
@@ -52,6 +53,18 @@ namespace Capsule
             d["half"] = 0.5;
             string expected = "{\n  \"name\": \"notch\",\n  \"list\": [\n    1,\n    \"two\"\n  ],\n  \"empty\": [],\n  \"obj\": {},\n  \"args\": [\n    \"--probe\"\n  ],\n  \"flag\": false,\n  \"half\": 0.5\n}";
             TestRunner.Eq(expected, Json.Write(d), "indented output");
+        }
+
+        static void WritesCompactJson()
+        {
+            var d = new Dictionary<string, object>();
+            d["name"] = "a: b, c\n";
+            d["list"] = new object[] { 1, "two", new object[] { 3, null } };
+            d["empty"] = new object[0];
+            d["obj"] = new Dictionary<string, object> { { "deep", new Dictionary<string, object> { { "half", 0.5 } } }, { "none", new Dictionary<string, object>() } };
+            string compact = Json.WriteCompact(d);
+            TestRunner.Eq("{\"name\":\"a: b, c\\n\",\"list\":[1,\"two\",[3,null]],\"empty\":[],\"obj\":{\"deep\":{\"half\":0.5},\"none\":{}}}", compact, "compact output");
+            TestRunner.Eq(Json.Write(d), Json.Write(Json.Parse(compact)), "compact and indented output hold the same values");
         }
 
         static void WritesEscapesAndRoundTrips()

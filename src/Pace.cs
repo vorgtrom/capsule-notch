@@ -107,7 +107,7 @@ namespace Capsule
             return s;
         }
 
-        public void Save(string path) { Files.WriteAtomic(path, Json.Write(ToJson())); }
+        public void Save(string path) { Files.WriteAtomic(path, Json.WriteCompact(ToJson())); }
     }
 
     public static class Pace

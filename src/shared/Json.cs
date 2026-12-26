@@ -64,6 +64,23 @@ namespace Capsule
             return sb.ToString();
         }
 
+        // The same on one line, without spaces: for a large data file that is saved often and nobody reads by hand.
+        public static string WriteCompact(object value)
+        {
+            var sb = new StringBuilder();
+            WriteValue(sb, value, Compact);
+            return sb.ToString();
+        }
+
+        const int Compact = -1;   // the depth that stands for no line breaks and no indent
+
+        static int Deeper(int depth) { return depth == Compact ? Compact : depth + 1; }
+
+        static void Line(StringBuilder sb, int depth)
+        {
+            if (depth != Compact) sb.Append('\n').Append(' ', depth * 2);
+        }
+
         static void WriteValue(StringBuilder sb, object value, int depth)
         {
             if (value == null) { sb.Append("null"); return; }
@@ -87,18 +104,17 @@ namespace Capsule
         static void WriteObject(StringBuilder sb, IDictionary<string, object> obj, int depth)
         {
             if (obj.Count == 0) { sb.Append("{}"); return; }
-            sb.Append("{\n");
+            sb.Append('{');
             int i = 0;
             foreach (KeyValuePair<string, object> pair in obj)
             {
-                Indent(sb, depth + 1);
+                Line(sb, Deeper(depth));
                 WriteString(sb, pair.Key);
-                sb.Append(": ");
-                WriteValue(sb, pair.Value, depth + 1);
+                sb.Append(depth == Compact ? ":" : ": ");
+                WriteValue(sb, pair.Value, Deeper(depth));
                 if (++i < obj.Count) sb.Append(',');
-                sb.Append('\n');
             }
-            Indent(sb, depth);
+            Line(sb, depth);
             sb.Append('}');
         }
 
@@ -107,19 +123,16 @@ namespace Capsule
             var items = new List<object>();
             foreach (object item in list) items.Add(item);
             if (items.Count == 0) { sb.Append("[]"); return; }
-            sb.Append("[\n");
+            sb.Append('[');
             for (int i = 0; i < items.Count; i++)
             {
-                Indent(sb, depth + 1);
-                WriteValue(sb, items[i], depth + 1);
+                Line(sb, Deeper(depth));
+                WriteValue(sb, items[i], Deeper(depth));
                 if (i < items.Count - 1) sb.Append(',');
-                sb.Append('\n');
             }
-            Indent(sb, depth);
+            Line(sb, depth);
             sb.Append(']');
         }
-
-        static void Indent(StringBuilder sb, int depth) { sb.Append(' ', depth * 2); }
 
         static void WriteString(StringBuilder sb, string s)
         {
