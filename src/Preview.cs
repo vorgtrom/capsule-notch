@@ -75,6 +75,22 @@ namespace Capsule
             SaveFocusClipboard(dir, "-light", claude, codex, now, en);
             SaveCapture(dir, "-light");
             SaveQuickWins(dir, "-light", now, en);
+            // The theme gallery: each look's Home, dark and light, and the picker itself.
+            foreach (Theme.Look look in Theme.Looks)
+                foreach (bool light in new[] { false, true })
+                {
+                    Theme.Use(Theme.For(light, false, look.Key));
+                    string suffix = "-" + look.Key + (light ? "-light" : "");
+                    SavePanel(dir, "theme" + suffix + ".png", SamplePanel(claude, codex, now, en), false);
+                    SaveNotch(dir, "theme-notch" + suffix + ".png", Cells(now, States.Waiting, claude, codex), false);
+                    SavePrompt(dir, "theme-card" + suffix + ".png", SamplePrompts()["question"]);
+                    if (look.Key != "midnight") continue;
+                    var view = new PanelView();
+                    view.ShowRings(new Config());
+                    view.ShowSettings(true, "0123456789abcdef0123456789abcdef", HotkeyText.Default);
+                    view.Relayout();
+                    SavePanelView(dir, "settings-themes" + (light ? "-light" : "") + ".png", view);
+                }
             Theme.Use(Theme.For(false, false));
         }
 

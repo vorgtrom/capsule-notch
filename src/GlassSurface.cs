@@ -44,7 +44,7 @@ namespace Capsule
             shadowHost.InvalidateMeasure();
             Theme theme = Theme.Current;
             surface.Data = outline;
-            surface.Fill = theme.Brush(theme.Surface);
+            surface.Fill = theme.SurfaceBrush();
             glow.Data = outline;
             glow.Fill = theme.GlowBrush();
             rim.Data = edge ?? outline;

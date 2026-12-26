@@ -477,6 +477,7 @@ namespace Capsule
             googleAccount.Foreground = NotchView.Brush(Palette.Text);
             TintMusic(true);
             BuildPageButtons();   // the settings pages' pills, in the new colours
+            BuildLooks();
             ShowSettingsPage(settingsPage);
             tabBar.Children.Clear();   // the tab icons, in the new colours
             tabButtons.Clear();
@@ -864,7 +865,9 @@ namespace Capsule
         // Settings in three pages, picked from a row of pills under the header: General, Connections and Keys.
         readonly StackPanel settingsPages = new StackPanel { Orientation = Orientation.Horizontal };
         readonly StackPanel generalPage = new StackPanel(), connectionsPage = new StackPanel(), keysPage = new StackPanel();
+        readonly StackPanel looksBox = new StackPanel();   // the theme gallery
         readonly StackPanel capsuleBox = new StackPanel();
+        public event Action<string> LookChosen;            // a theme's key
         readonly Dictionary<string, Border> pageButtons = new Dictionary<string, Border>();
         readonly Dictionary<string, TextBlock> connectionStatus = new Dictionary<string, TextBlock>();
         readonly Dictionary<string, Action<bool>> connectionOpen = new Dictionary<string, Action<bool>>();   // opens or closes a service's setup
@@ -889,8 +892,10 @@ namespace Capsule
             settings.Children.Add(settingsScroll);
             foreach (StackPanel page in new[] { generalPage, connectionsPage, keysPage }) settingsBody.Children.Add(page);
 
+            looksBox.Margin = new Thickness(Pad, 0, Pad, 8);
+            generalPage.Children.Add(looksBox);
             capsuleBox.Margin = new Thickness(Pad + 4, 0, Pad + 4, 8);
-            generalPage.Children.Add(capsuleBox);   // first: the capsule's own options
+            generalPage.Children.Add(capsuleBox);
             ringsBox.Margin = new Thickness(Pad + 4, 0, Pad + 4, 8);
 
             var opening = new StackPanel { Margin = new Thickness(Pad + 4, 0, Pad + 4, 8) };
@@ -2313,6 +2318,111 @@ namespace Capsule
                 lengths.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
             }
             RaiseResized();
+        }
+
+        // ---- The theme gallery ----
+
+        // Three to a row: each theme as a small panel in its own colours, for the light or dark mode Windows is in now.
+        void BuildLooks()
+        {
+            string focused = null;   // picking one redraws them all, and the keyboard stays on it
+            foreach (object old in looksBox.Children)
+            {
+                var was = old as Grid;
+                if (was != null) foreach (FrameworkElement b in was.Children) if (b.IsKeyboardFocused) focused = (string)b.Tag;
+            }
+            looksBox.Children.Clear();
+            TextBlock heading = SettingsHeading("Theme");
+            heading.Margin = new Thickness(4, 6, 0, 4);
+            looksBox.Children.Add(heading);
+            var grid = new Grid();
+            for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < Theme.Looks.Length; i++)
+            {
+                if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Border swatch = Swatch(Theme.Looks[i]);
+                Grid.SetRow(swatch, i / 3);
+                Grid.SetColumn(swatch, i % 3);
+                grid.Children.Add(swatch);
+                if ((string)swatch.Tag == focused) swatch.Loaded += delegate { Keyboard.Focus(swatch); };
+            }
+            looksBox.Children.Add(grid);
+        }
+
+        Border Swatch(Theme.Look look)
+        {
+            Theme now = Theme.Current, theme = Theme.For(now.Light, false, look.Key);
+            bool picked = look.Key == now.Key;
+            string key = look.Key;
+
+            // The panel in small: its name, two tiles with a number and a bar, and the wide one under them.
+            var small = new Grid();
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5) });
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            small.RowDefinitions.Add(new RowDefinition());
+            small.RowDefinitions.Add(new RowDefinition());
+            Border first = SmallTile(theme, Bar(theme.Text, 16), SmallBar(theme, Palette.Yellow, 0.7)), second = SmallTile(theme, Bar(theme.Text, 16), SmallBar(theme, Palette.Green, 0.35));
+            Grid.SetColumn(second, 2);
+            Border wide = SmallTile(theme, Bar(theme.Text, 30), Bar(theme.Secondary, 48));
+            wide.Margin = new Thickness(0, 5, 0, 0);
+            Grid.SetRow(wide, 1);
+            Grid.SetColumnSpan(wide, 3);
+            small.Children.Add(first);
+            small.Children.Add(second);
+            small.Children.Add(wide);
+            var face = new Border { Child = small, Background = theme.SurfaceBrush(), BorderBrush = theme.Brush(theme.TileRim), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(7) };
+            var name = CardView.MakeText(look.Name, 11.5, picked ? Palette.Text : Palette.Secondary, picked ? FontWeights.SemiBold : FontWeights.Normal);
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            name.Margin = new Thickness(0, 4, 0, 0);
+            Brush rest = picked ? NotchView.Brush(Palette.Text) : Brushes.Transparent;
+            var ring = new Border { Child = face, BorderBrush = rest, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(2) };
+            var body = new StackPanel();
+            body.Children.Add(ring);
+            body.Children.Add(name);
+
+            // The picked one is outlined; the keyboard's place is, more faintly.
+            var swatch = new Border { Child = body, Tag = key, Background = Brushes.Transparent, Padding = new Thickness(1, 0, 1, 6), Cursor = Cursors.Hand, Focusable = true, FocusVisualStyle = null };
+            System.Windows.Automation.AutomationProperties.SetName(swatch, look.Name + " theme" + (picked ? ", on" : ""));
+            Action choose = delegate { if (key != Theme.Current.Key && LookChosen != null) LookChosen(key); };
+            swatch.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) { e.Handled = true; choose(); };
+            swatch.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key != Key.Enter && e.Key != Key.Space) return;
+                e.Handled = true;
+                choose();
+            };
+            swatch.GotKeyboardFocus += delegate { ring.BorderBrush = NotchView.Brush(picked ? Palette.Text : Palette.Secondary); };
+            swatch.LostKeyboardFocus += delegate { ring.BorderBrush = rest; };
+            return swatch;
+        }
+
+        static Border SmallTile(Theme theme, UIElement top, UIElement bottom)
+        {
+            var rows = new StackPanel();
+            rows.Children.Add(top);
+            rows.Children.Add(bottom);
+            return new Border { Child = rows, Background = theme.Brush(theme.Tile), BorderBrush = theme.Brush(theme.TileRim), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(5, 1, 5, 6) };
+        }
+
+        static Grid SmallBar(Theme theme, string color, double used)
+        {
+            var bar = new Grid { Height = 4, Margin = new Thickness(0, 5, 0, 0) };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(used, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - used, GridUnitType.Star) });
+            var track = new Border { Background = theme.Brush(theme.Track), CornerRadius = new CornerRadius(2) };
+            Grid.SetColumnSpan(track, 2);
+            bar.Children.Add(track);
+            bar.Children.Add(new Border { Background = theme.Brush(color), CornerRadius = new CornerRadius(2) });
+            return bar;
+        }
+
+        static Border Bar(Color color, double width)
+        {
+            return new Border { Width = width, Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Current.Brush(color), HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 5, 0, 0) };
         }
 
         // A heading and its rows on one tile, like the panel's own tiles. first clears what the box showed before.

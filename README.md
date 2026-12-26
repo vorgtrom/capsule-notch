@@ -134,6 +134,10 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
 - **News beside the capsule.** A song that starts, text copied from the screen, or the mic muted shows for a moment in
   a small pill that grows out of its ring. Limit and session alerts stay Windows notifications; click one to open the
   panel. Nothing shows over a request card or the open panel, nor while you focus quietly.
+- **Themes.** Pick one at the top of Settings: Capsule (the default), Midnight, Forest, Plum, Sand or High contrast. The
+  capsule, its cards and the panel change at once; the share card keeps its own look. Each theme has a dark and a light
+  side and follows Windows' app mode and Transparency effects, as the default does. Green, yellow, red and amber mean
+  the same in all of them.
 - **Quote of the day.** The foot of the panel has one line a day, with its author and book. The quotes come from books
   in the public domain and ship inside Capsule, so nothing is fetched. On a very short screen the tiles keep the room.
   Switch it off in Settings.
@@ -146,9 +150,9 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
   recordings and screenshots, so your prompts and project names don't show on a call. The rings stay visible.
 
 **Settings (⚙ in the panel)** has three pages:
-- **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Quote of the day, Limit alerts,
-  Remind me of an unused weekly limit, Notify when long turns finish, Clipboard history), which tab the panel opens on,
-  the rings, and the focus lengths.
+- **General:** the theme, the capsule's own options (Slim capsule, Start with Windows, Sounds, Quote of the
+  day, Limit alerts, Remind me of an unused weekly limit, Notify when long turns finish, Clipboard history), which tab
+  the panel opens on, the rings, and the focus lengths.
 - **Connections:** Google Calendar, Weather, GitHub checks and Ideas → Notion, one line each with how it stands
   ("Off", your city, "Connected"). Click one to set it up.
 - **Keys:** the shortcuts for the panel and Ideas, Capture, and Mute microphone.

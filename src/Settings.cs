@@ -17,6 +17,7 @@ namespace Capsule
         public string CaptureHotkey = "Ctrl+Alt+S";
         public string MicHotkey = "Ctrl+Alt+M";   // mutes and unmutes the microphone in every app
         public string PanelHome = "default";
+        public string Look = "default";      // the theme picked in Settings: a key of Theme.Looks
         public WeatherPlace WeatherPlace;
         public string WeatherUnits = "automatic";
         public string GitHubRepo = "";   // one public owner/repo; "" means off
@@ -84,6 +85,7 @@ namespace Capsule
             if (HotkeyText.TryParse(Json.Str(Json.Get(o, "capture_hotkey")), out modifiers, out key)) c.CaptureHotkey = HotkeyText.Format(modifiers, key);
             if (HotkeyText.TryParse(Json.Str(Json.Get(o, "mic_hotkey")), out modifiers, out key)) c.MicHotkey = HotkeyText.Format(modifiers, key);
             c.PanelHome = NormalizePanelHome(Json.Str(Json.Get(o, "panel_home")));
+            c.Look = Theme.NormalizeLook(Json.Str(Json.Get(o, "theme")));
             c.WeatherPlace = WeatherPlace.From(Json.Str(Json.Get(o, "weather_place")), Json.Get(o, "weather_lat"), Json.Get(o, "weather_lon"));
             c.WeatherUnits = WeatherApi.NormalizeUnits(Json.Str(Json.Get(o, "weather_units")));
             c.GitHubRepo = GitHubMonitor.NormalizeRepo(Json.Str(Json.Get(o, "github_repo")));
@@ -134,6 +136,7 @@ namespace Capsule
             d["capture_hotkey"] = CaptureHotkey;
             d["mic_hotkey"] = MicHotkey;
             d["panel_home"] = NormalizePanelHome(PanelHome);
+            d["theme"] = Theme.NormalizeLook(Look);
             if (WeatherPlace != null)
             {
                 d["weather_place"] = WeatherPlace.Label;
