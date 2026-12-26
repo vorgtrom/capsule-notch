@@ -9,6 +9,8 @@ download for each one. A release takes its notes from its section here.
   when a weekly limit resets within a day and less than half of it is used. Click it for your saved ideas.
 - **Ask Claude about an idea.** Each saved idea has an **Ask** button that puts it in the Ask Claude box, ready for you
   to check and send.
+- **The API value counts the newest models.** Claude Opus 5.6 and Sonnet 5.6, and GPT-6.2 and 6.3, had no price in
+  Capsule, so their use was left out and the total looked stuck.
 
 ## v1.17.1
 
