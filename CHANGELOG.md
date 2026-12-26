@@ -11,6 +11,9 @@ download for each one. A release takes its notes from its section here.
 - **Themes.** Settings opens with six looks to pick from: Capsule (as it has always been), Midnight, Forest, Plum, Sand and
   High contrast. Each has a dark and a light side and follows Windows between them. Green, yellow, red and amber mean
   the same in every theme.
+- **Tiles from other people.** Anyone can make a tile as a small JSON file. Put it in the tiles folder, switch it on under
+  **Settings → Connections → Tiles**, and it shows on a Tiles tab. A tile file only says what to show. It can't run
+  anything, connect anywhere or reach your sign-ins. **Add a sample** gives you one to start from.
 - **Use it before it resets.** Turn on **Remind me of an unused weekly limit** in Settings, and Capsule tells you once
   when a weekly limit resets within a day and less than half of it is used. Click it for your saved ideas.
 - **Ask Claude about an idea.** Each saved idea has an **Ask** button that puts it in the Ask Claude box, ready for you
