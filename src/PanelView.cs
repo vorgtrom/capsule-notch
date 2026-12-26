@@ -797,8 +797,10 @@ namespace Capsule
 
         internal static ScrollViewer BodyScroll()
         {
-            return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            ScrollBars.Use(scroll.Resources, true);   // it fits in the pages' right margin, Pad
+            return scroll;
         }
 
         public void ConstrainHeight(double height)

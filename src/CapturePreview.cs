@@ -50,6 +50,7 @@ namespace Capsule
             this.keep = keep;
             CaptureControls.Window(this, "Capture preview", 960, 720);
             CaptureControls.Forward(this, false);
+            scroll.Resources[SystemColors.ControlBrushKey] = Brushes.Transparent;   // the corner where the two scroll bars meet
             MinWidth = 640;
             MinHeight = 400;
             var root = new DockPanel { Margin = new Thickness(12), LastChildFill = true };

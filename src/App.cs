@@ -29,6 +29,7 @@ namespace Capsule
                 if (!firstInstance) return 0;   // already running
                 var app = new Application();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                ScrollBars.Use(app.Resources);
                 var controller = new Controller(app);
                 app.DispatcherUnhandledException += delegate(object sender, DispatcherUnhandledExceptionEventArgs e)
                 {

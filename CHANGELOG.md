@@ -16,6 +16,8 @@ download for each one. A release takes its notes from its section here.
   anything, connect anywhere or reach your sign-ins. **Add a sample** gives you one to start from.
 - **Use it before it resets.** Turn on **Remind me of an unused weekly limit** in Settings, and Capsule tells you once
   when a weekly limit resets within a day and less than half of it is used. Click it for your saved ideas.
+- **A slimmer scroll bar.** Settings and every other page that scrolls have a thin, rounded scroll bar in place of Windows'
+  wide white one, and the page no longer moves aside for it.
 - **Ask Claude about an idea.** Each saved idea has an **Ask** button that puts it in the Ask Claude box, ready for you
   to check and send.
 - **The API value counts the newest models.** Claude Opus 5.6 and Sonnet 5.6, and GPT-6.2 and 6.3, had no price in

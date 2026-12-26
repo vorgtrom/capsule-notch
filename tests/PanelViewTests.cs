@@ -176,6 +176,10 @@ namespace Capsule
                     TestRunner.Check(page.Clip != null && !page.Clip.FillContains(new Point(PanelView.PanelWidth - 1, view.Outline.Bounds.Height - 1)), "content and scrollbars stay inside the rounded glass corners");
             ScrollViewer scroll = ScrollOf(view);
             TestRunner.Check(scroll != null && scroll.ScrollableHeight > 0, "the overflowing page scrolls");
+            var bar = (System.Windows.Controls.Primitives.ScrollBar)scroll.Template.FindName("PART_VerticalScrollBar", scroll);
+            TestRunner.Near(ScrollBars.Size, bar.ActualWidth, "with Capsule's thin scroll bar");
+            TestRunner.Check(bar.Track != null && bar.Track.Thumb.ActualHeight >= 24, "whose thumb is long enough to grab");
+            TestRunner.Near(scroll.ActualWidth, scroll.ViewportWidth, "and which takes no room from the page");
             TextBlock header = FindText(view, title);
             double top = header.TranslatePoint(new Point(), view).Y;
             scroll.ScrollToBottom();
