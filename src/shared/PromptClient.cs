@@ -16,6 +16,8 @@ namespace Capsule
         // now: the time the hook stamped on the session's status for this event.
         public static string Handle(string input, long now, string pipeName, int connectMs, int replyMs)
         {
+            // This runs on every hook event, and nearly all are something else: don't parse those a second time to find out.
+            if (input == null || input.IndexOf(HookEvents.PermissionRequest, StringComparison.Ordinal) < 0) return "";
             Dictionary<string, object> root = Json.Obj(Json.TryParse(input));
             PromptRequest request = PromptRequest.FromHookInput(root, now);
             if (request == null) return "";
