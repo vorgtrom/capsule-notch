@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
@@ -40,6 +41,32 @@ namespace Capsule
                     TestRunner.Check(view.Rim.StrokeContains(pen, new Point(inner.X, view.CellCenter(1 - ring).Y)), "only there");
                     view.SetJoin(double.NaN);
                 }
+            }
+        }
+
+        // Hidden rings don't spin or pulse, and do again as soon as they show, also when the work began while they were hidden.
+        static void SlimStopsTheSpin()
+        {
+            var view = new NotchView();
+            Func<string, List<CellModel>> cells = activity => new List<CellModel> { new CellModel { Provider = "claude", Activity = activity } };
+            Func<bool> moving = () => view.CellParts.Cast<UIElement>().Any(e => e.HasAnimatedProperties || (e.RenderTransform != null && e.RenderTransform.HasAnimatedProperties));
+            foreach (string activity in new[] { States.Working, States.Waiting })
+            {
+                view.Openness = 1;
+                view.Update(cells(activity), false);
+                TestRunner.Check(moving(), activity + ": the ring moves");
+                view.Openness = 0.7;
+                TestRunner.Check(moving(), activity + ": also while it fades");
+                view.Openness = 0;
+                TestRunner.Check(!moving(), activity + ": slim, nothing moves");
+                view.Openness = 0.7;
+                TestRunner.Check(moving(), activity + ": opening again, it moves");
+                view.Update(cells(""), false);
+                view.Openness = 0;
+                view.Update(cells(activity), false);
+                TestRunner.Check(!moving(), activity + ": begun while slim, nothing moves");
+                view.Openness = 1;
+                TestRunner.Check(moving(), activity + ": and it moves once open");
             }
         }
 
@@ -84,6 +111,7 @@ namespace Capsule
         {
             LogosParse();
             SlimCapsule();
+            SlimStopsTheSpin();
             RimOpensForTheCard();
             TopEdge();
             SizesFollowTheCellCount();
