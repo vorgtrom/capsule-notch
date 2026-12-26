@@ -21,7 +21,7 @@ namespace Capsule
     public sealed class TileFile
     {
         public const int Version = 1, MaxRows = 8;
-        const int MaxTitle = 40, MaxMarks = 2, MaxText = 80, MaxValue = 24, MaxNote = 160, MaxLink = 500;
+        const int MaxTitle = 40, MaxMarks = 4, MaxText = 80, MaxValue = 24, MaxNote = 160, MaxLink = 500;
 
         public string Id = "";         // the file's name without .json: what Settings switches on, and what the tile's corner says
         public string File { get { return Clean(Id, MaxTitle) + ".json"; } }   // to show: a refused name can hold anything
@@ -96,15 +96,17 @@ namespace Capsule
             catch (ArgumentException) { return null; }
         }
 
-        // The link when its address starts with the site's name, in the characters such a name has, or null.
+        // The link when its address starts with the site's name, in the characters such a name has, or null. Its length is
+        // checked as written out, which is what a click checks again.
         static Uri Plain(Uri uri)
         {
-            return uri.Host.All(c => c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.')
+            return uri.AbsoluteUri.Length <= MaxLink && uri.Host.All(c => c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.')
                 && uri.AbsoluteUri.StartsWith("https://" + uri.Host, StringComparison.Ordinal) ? uri : null;
         }
 
         // A text or a number as one line of at most max characters, without control characters or the invisible marks that can
-        // turn text round, and with no more than MaxMarks accents on a letter: a pile of them covers the lines around it.
+        // turn text round, and with no more than MaxMarks accents on a letter (Burmese needs four): a pile of
+        // them covers the lines around it.
         internal static string Clean(object value, int max)
         {
             double? n = Json.Num(value);
@@ -114,13 +116,14 @@ namespace Capsule
             foreach (char c in s)
             {
                 UnicodeCategory kind = char.GetUnicodeCategory(c);
+                if (char.IsControl(c) && !char.IsWhiteSpace(c) || kind == UnicodeCategory.Format) continue;   // before the count: it can't split a pile
                 marks = kind == UnicodeCategory.NonSpacingMark || kind == UnicodeCategory.EnclosingMark ? marks + 1 : 0;
                 if (marks > MaxMarks) continue;
                 if (char.IsWhiteSpace(c))
                 {
                     if (line.Length > 0 && line[line.Length - 1] != ' ') line.Append(' ');
                 }
-                else if (!char.IsControl(c) && kind != UnicodeCategory.Format) line.Append(c);
+                else line.Append(c);
                 if (line.Length > max + 1) break;
             }
             string t = line.ToString().TrimEnd();

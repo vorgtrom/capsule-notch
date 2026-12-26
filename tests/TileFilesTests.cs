@@ -68,6 +68,8 @@ namespace Capsule
             TestRunner.Check(t.Rows[0].Host.StartsWith("xn--") || t.Rows[0].Link == "", "a look-alike letter in a site's name shows, or the link is refused: " + t.Rows[0].Host);
             foreach (string bad in new[] { "https://\u0378.com/", "https://xn--\u0441.com/", "https://stra\u00DFe.de/", "https://a\u200Db.com/", "https://i\u037Eh.com/", "https://@evil.com/" })
                 TestRunner.Check(TileFile.SafeLink(bad) == null, "a name that is broken, or that browsers read differently, isn't opened: " + bad);
+            string wide = "https://example.com/" + new string('\u3042', 60);
+            TestRunner.Check(TileFile.SafeLink(wide) == null, "too long once written out: refused at once, not when it's clicked");
             Uri city = TileFile.SafeLink("https://m\u00FCnchen.de:8443/a?b=1#c");
             TestRunner.Check(city != null && city.AbsoluteUri == "https://xn--mnchen-3ya.de:8443/a?b=1#c", "the browser gets the very name that is shown");
             TestRunner.Check(t.Rows[1].Link == "" && t.Rows[1].Text == "run", "a row with a refused link is plain text");
@@ -80,7 +82,10 @@ namespace Capsule
             TestRunner.Eq("abcd\u2026", TileFile.Clean("abcdefgh", 5), "cut to its length");
             TestRunner.Eq("abc\u2026", TileFile.Clean("abc\U0001F600defgh", 5), "never through the middle of an emoji");
             TestRunner.Eq("", TileFile.Clean(new object[0], 5), "only text and numbers");
-            TestRunner.Eq("a\u0301\u0323b\u0301", TileFile.Clean("a\u0301\u0323\u0336\u0489\u20DDb\u0301", 40), "no pile of accents on a letter");
+            TestRunner.Eq("a\u0301\u0323\u0336\u0489b\u0301", TileFile.Clean("a\u0301\u0323\u0336\u0489\u20DDb\u0301", 40), "no pile of accents on a letter");
+            TestRunner.Eq("a\u0301\u0323\u0336\u0489", TileFile.Clean("a\u0301\u0323\u200B\u0336\u0489\u0001\u20DD\u200B\u0301", 40), "nor one split by marks that are left out");
+            foreach (string word in new[] { "\u1010\u102D\u102F\u1037", "\u101C\u103B\u103E\u102D\u102F\u1037", "\u092A\u0922\u093C\u0942\u0901" })
+                TestRunner.Eq(word, TileFile.Clean(word, 40), "a Burmese or Hindi word keeps its marks");
         }
 
         static void ReadsTheFolder()
@@ -177,6 +182,16 @@ namespace Capsule
             view.Update(m);
             Lay(view);
             TestRunner.Check(Find(view, "First") != null && Named(view, "Your bank, opens evil.example") != null && Find(view, "Mended") == null, "and one can come and another go");
+            Border before = Named(view, "Your bank, opens evil.example");
+            try
+            {
+                Theme.Use(Theme.For(true, false));
+                view.Update(m);
+                Lay(view);
+                Border after = Named(view, "Your bank, opens evil.example");
+                TestRunner.Check(after != null && after != before, "a new theme draws them all again, in its colours");
+            }
+            finally { Theme.Use(Theme.For(false, false)); }
         }
 
         static void WideValuesLeaveRoom()

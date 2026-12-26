@@ -29,7 +29,7 @@ any program you choose to run. Capsule never starts it, and it needs no connecti
 - A link shows the site it opens, taken from the address itself and in plain ASCII, whatever its text says. The browser is
   given that same ASCII name. A name that .NET and browsers read differently (`straße.de`) is refused.
 - Bars can be green, yellow, red or grey. Amber stays Capsule's: it means something waits on you.
-- Text is cut to a length and loses control characters, the marks that reverse text, and more than two accents on a letter.
+- Text is cut to a length and loses control characters, the marks that reverse text, and more than four accents on a letter.
 - Limits: 20 files, 32 KB each. A shortcut to another file (a symbolic link) is refused.
 
 ## What this doesn't solve
