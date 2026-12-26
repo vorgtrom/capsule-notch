@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -82,6 +83,9 @@ namespace Capsule
             ALockedFileIsntReplacedUnread();
             ForgetsDeletedLogs();
             SavesAndReloads();
+            SavesAFinishedHistoryLessOften();
+            AnOlderSaveCatchesUp();
+            ScansBetweenSavesStayInMemory();
             RenamesADamagedFile();
             StoresNoNamesOrText();
             PrunesSeenReplies();
@@ -416,6 +420,65 @@ namespace Capsule
             File.AppendAllText(s.CodexLog, "{\"timestamp\":\"2026-10-12T11:00:00.000Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"total_token_usage\":{\"input_tokens\":4600,\"cached_input_tokens\":2600,\"output_tokens\":300},\"last_token_usage\":{\"input_tokens\":600,\"cached_input_tokens\":100,\"output_tokens\":50}}}}\n");
             UsageScanner.Scan(back, s.Logs(), Now + 1000, UsageScanner.BudgetBytes);
             TestRunner.Eq(550L, back.Get(CodexDay, "gpt-5")[0], "after reloading, a repeated Codex total still isn't counted");
+        }
+
+        static void SavesAFinishedHistoryLessOften()
+        {
+            const long at = 1000L * 60 * 60 * 24;
+            TestRunner.Check(UsageHistory.SaveDue(false, at, 0), "the first change after a start is saved");
+            TestRunner.Check(!UsageHistory.SaveDue(false, at + UsageHistory.IntervalMs, at), "the next scan's change waits");
+            TestRunner.Check(UsageHistory.SaveDue(false, at + UsageHistory.SaveMs, at), "and is saved half an hour after the last save");
+            TestRunner.Check(UsageHistory.SaveDue(true, at + 1, at), "while the logs are first read, every scan is saved");
+            TestRunner.Check(UsageHistory.SaveDue(false, at - 1, at), "a clock set back doesn't hold a save up");
+        }
+
+        // The module itself: the first scan is saved; the next one's reply is counted, but the files wait.
+        static void ScansBetweenSavesStayInMemory()
+        {
+            Setup s = Make();
+            string folder = TestRunner.NewTempDir(), storePath = Path.Combine(folder, "history.json"), detailPath = Path.Combine(folder, "detail.json");
+            SynchronizationContext before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+            try
+            {
+                var history = new UsageHistory(storePath, detailPath, s.Logs);
+                var scanned = new AutoResetEvent(false);
+                history.Changed += () => scanned.Set();
+                Func<string, bool> scan = id =>
+                {
+                    File.AppendAllText(s.ClaudeLog, ProjectReply(id, DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), @"C:\work\café", 2, 0, false, 3) + "\n");
+                    history.Refresh();
+                    return scanned.WaitOne(10000);
+                };
+                TestRunner.Check(scan("first") && File.Exists(storePath) && File.Exists(detailPath), "the first scan is saved");
+                string savedStore = File.ReadAllText(storePath), savedDetail = File.ReadAllText(detailPath);
+                int seen = history.Snapshot.Seen.Count;
+                TestRunner.Check(scan("second") && history.Snapshot.Seen.Count == seen + 1, "the next scan counts a new reply");
+                TestRunner.Check(File.ReadAllText(storePath) == savedStore && File.ReadAllText(detailPath) == savedDetail, "without writing the files again");
+            }
+            finally { SynchronizationContext.SetSynchronizationContext(before); }
+        }
+
+        // Capsule stopped before its latest scans were saved: the older files catch up to the same totals.
+        static void AnOlderSaveCatchesUp()
+        {
+            Setup s = Make();
+            var store = new UsageStore();
+            var detail = new UsageDetailStore();
+            bool detailChanged;
+            UsageScanner.Scan(store, detail, s.Logs(), Now, UsageScanner.BudgetBytes, out detailChanged);
+            string savedStore = Json.Write(store.ToJson()), savedDetail = Json.Write(detail.ToJson());
+            for (int i = 1; i <= 3; i++)
+            {
+                File.AppendAllText(s.ClaudeLog, ProjectReply("later" + i, "2026-10-12T12:0" + i + ":00Z", @"C:\work\café", 2, 0, false, 3) + "\n");
+                UsageScanner.Scan(store, detail, s.Logs(), Now + i * 60000, UsageScanner.BudgetBytes, out detailChanged);
+            }
+            TestRunner.Check(savedStore != Json.Write(store.ToJson()), "the scans after the save counted something");
+            UsageStore oldStore = UsageStore.FromJson(savedStore);
+            UsageDetailStore oldDetail = UsageDetailStore.FromJson(savedDetail);
+            UsageScanner.Scan(oldStore, oldDetail, s.Logs(), Now + 3 * 60000, UsageScanner.BudgetBytes, out detailChanged);
+            TestRunner.Eq(Json.Write(store.ToJson()), Json.Write(oldStore.ToJson()), "an older save reaches the same history, nothing lost or counted twice");
+            TestRunner.Eq(Json.Write(detail.ToJson()), Json.Write(oldDetail.ToJson()), "and the same detail");
         }
 
         static void RenamesADamagedFile()

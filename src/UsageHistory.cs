@@ -503,6 +503,10 @@ namespace Capsule
     public sealed class UsageHistory : IModule
     {
         public const long IntervalMs = 5 * 60 * 1000;
+        // The files are written whole, so a finished history is saved at most this often. What the last scans read is only
+        // in memory until then. If Capsule stops first, nothing is lost: each file holds how far its own totals had read,
+        // so the next start reads the rest of the logs again.
+        public const long SaveMs = 30 * 60 * 1000;
 
         readonly string storePath, detailPath;
         readonly Func<List<LogFile>> discover;
@@ -512,6 +516,8 @@ namespace Capsule
         UsageDetailStore detail;
         long due;
         bool busy;
+        bool unsaved, detailUnsaved;   // these three are only used by the scan, and one scan runs at a time
+        long savedAt;
 
         public event Action Changed;   // raised on the UI thread after a scan that changed something
 
@@ -534,6 +540,12 @@ namespace Capsule
         public void NetworkBack() { }
         public void Resumed() { due = 0; }
 
+        // While the logs are first read, every scan is saved, so a stop doesn't start that long read again.
+        internal static bool SaveDue(bool reading, long now, long savedAt)
+        {
+            return reading || now - savedAt >= SaveMs || now < savedAt;   // the last: the clock was set back
+        }
+
         void Scan()
         {
             busy = true;
@@ -544,10 +556,17 @@ namespace Capsule
             {
                 work = Snapshot.Clone();
                 detailWork = DetailSnapshot.Clone();
-                bool detailsChanged;
-                bool changed = UsageScanner.Scan(work, detailWork, discover(), Clock.NowMs(), UsageScanner.BudgetBytes, out detailsChanged);
-                if (changed) Files.WriteAtomic(storePath, Json.Write(work.ToJson()));
-                if (detailsChanged) Files.WriteAtomic(detailPath, Json.Write(detailWork.ToJson()));
+                bool detailsChanged, reading = !work.BackfillDone || !detailWork.BackfillDone;
+                long now = Clock.NowMs();
+                bool changed = UsageScanner.Scan(work, detailWork, discover(), now, UsageScanner.BudgetBytes, out detailsChanged);
+                unsaved |= changed;
+                detailUnsaved |= detailsChanged;
+                if ((unsaved || detailUnsaved) && SaveDue(reading, now, savedAt))
+                {
+                    if (unsaved && Files.WriteAtomic(storePath, Json.Write(work.ToJson()))) unsaved = false;
+                    if (detailUnsaved && Files.WriteAtomic(detailPath, Json.Write(detailWork.ToJson()))) detailUnsaved = false;
+                    if (!unsaved && !detailUnsaved) savedAt = now;   // a file that couldn't be written is tried at the next scan
+                }
                 return changed || detailsChanged;
             }).ContinueWith(t =>
             {
