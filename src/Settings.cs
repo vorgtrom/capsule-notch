@@ -17,6 +17,7 @@ namespace Capsule
         public string CaptureHotkey = "Ctrl+Alt+S";
         public string MicHotkey = "Ctrl+Alt+M";   // mutes and unmutes the microphone in every app
         public string PanelHome = "default";
+        public string Look = "default";      // the theme picked in Settings: a key of Theme.Looks
         public WeatherPlace WeatherPlace;
         public string WeatherUnits = "automatic";
         public string GitHubRepo = "";   // one public owner/repo; "" means off
@@ -31,6 +32,7 @@ namespace Capsule
         public bool DeviceLight = true;   // a ring while an app uses the microphone or camera
         public bool CodexTrustPending;
         public long LastCodexRequestMs;
+        public bool DailyQuote = true;       // the quote of the day at the foot of the panel
         public bool Sounds = true;           // a short sound when a session needs you or finishes
         public string GoogleClientId = "";   // the user's own OAuth client (Desktop app); "" = not set up. Its secret is in google-client-secret.bin
         // Calendars whose box the user changed: calendar id -> shown. The others follow Google's own "selected". Ids
@@ -83,6 +85,7 @@ namespace Capsule
             if (HotkeyText.TryParse(Json.Str(Json.Get(o, "capture_hotkey")), out modifiers, out key)) c.CaptureHotkey = HotkeyText.Format(modifiers, key);
             if (HotkeyText.TryParse(Json.Str(Json.Get(o, "mic_hotkey")), out modifiers, out key)) c.MicHotkey = HotkeyText.Format(modifiers, key);
             c.PanelHome = NormalizePanelHome(Json.Str(Json.Get(o, "panel_home")));
+            c.Look = Theme.NormalizeLook(Json.Str(Json.Get(o, "theme")));
             c.WeatherPlace = WeatherPlace.From(Json.Str(Json.Get(o, "weather_place")), Json.Get(o, "weather_lat"), Json.Get(o, "weather_lon"));
             c.WeatherUnits = WeatherApi.NormalizeUnits(Json.Str(Json.Get(o, "weather_units")));
             c.GitHubRepo = GitHubMonitor.NormalizeRepo(Json.Str(Json.Get(o, "github_repo")));
@@ -91,6 +94,7 @@ namespace Capsule
             c.LimitAlerts = Json.Get(o, "limit_alerts") as bool? ?? true;
             c.FinishedAlerts = Json.Get(o, "finished_alerts") as bool? ?? false;
             c.UnusedAlerts = Json.Get(o, "unused_alerts") as bool? ?? false;
+            c.DailyQuote = Json.Get(o, "daily_quote") as bool? ?? true;
             c.Sounds = Json.Get(o, "sounds") as bool? ?? true;
             c.RenewClaudeSignIn = Json.Get(o, "renew_claude_sign_in") as bool? ?? true;
             c.SlimCapsule = Json.Get(o, "slim_capsule") as bool? ?? false;
@@ -132,6 +136,7 @@ namespace Capsule
             d["capture_hotkey"] = CaptureHotkey;
             d["mic_hotkey"] = MicHotkey;
             d["panel_home"] = NormalizePanelHome(PanelHome);
+            d["theme"] = Theme.NormalizeLook(Look);
             if (WeatherPlace != null)
             {
                 d["weather_place"] = WeatherPlace.Label;
@@ -145,6 +150,7 @@ namespace Capsule
             d["limit_alerts"] = LimitAlerts;
             d["finished_alerts"] = FinishedAlerts;
             d["unused_alerts"] = UnusedAlerts;
+            d["daily_quote"] = DailyQuote;
             d["sounds"] = Sounds;
             d["renew_claude_sign_in"] = RenewClaudeSignIn;
             d["slim_capsule"] = SlimCapsule;

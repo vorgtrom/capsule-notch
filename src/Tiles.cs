@@ -21,6 +21,7 @@ namespace Capsule
         public ClipboardTile Clipboard;
         public IdeasTile Ideas;
         internal NeedsYouTile NeedsYou;
+        public Quote Quote;             // the line at the foot of the panel; null when switched off
     }
 
     // The Clipboard tile: the copies kept, newest first.

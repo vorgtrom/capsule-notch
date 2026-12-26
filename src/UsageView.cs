@@ -185,7 +185,7 @@ namespace Capsule
                 UsagePeriod chosen = p;
                 bool on = model.Period == p;
                 TextBlock label = CardView.MakeText(p.ToString(), 12, on ? Palette.Text : Palette.Secondary, on ? FontWeights.SemiBold : FontWeights.Normal);
-                Brush rest = on ? Theme.Current.Brush(Theme.Current.Light ? Colors.White : Color.FromRgb(0x5A, 0x5A, 0x5E)) : Brushes.Transparent;
+                Brush rest = on ? Theme.Current.Brush(Theme.Current.Raised) : Brushes.Transparent;
                 Border pill = PanelView.Button(label, delegate { if (PeriodChosen != null) PeriodChosen(chosen); }, rest, on ? rest : NotchView.Brush(Palette.Track), new Thickness(12, 3, 12, 4));
                 System.Windows.Automation.AutomationProperties.SetName(pill, p.ToString());
                 pills.Children.Add(pill);
@@ -197,7 +197,7 @@ namespace Capsule
         {
             var pills = new StackPanel { Orientation = Orientation.Horizontal };
             KeyboardNavigation.SetDirectionalNavigation(pills, KeyboardNavigationMode.Cycle);
-            Brush selected = Theme.Current.Brush(Theme.Current.Light ? Colors.White : Color.FromRgb(0x5A, 0x5A, 0x5E));
+            Brush selected = Theme.Current.Brush(Theme.Current.Raised);
             var surface = new FrameworkElementFactory(typeof(Border));
             surface.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             surface.SetValue(Border.PaddingProperty, new Thickness(12, 3, 12, 4));

@@ -170,6 +170,7 @@ namespace Capsule
             focus.SetLengths(config.FocusMinutes, config.ShortBreakMinutes, config.LongBreakMinutes);
             lastActivity = sessions.Activity;
             blurWorks = GlassLayer.Supported;   // asked here, on the UI thread, which then runs the blur
+            Theme.Choose(config.Look);
             Theme.Refresh(blurWorks);
             Theme.Changed += OnThemeChanged;
             GlassLayer.Failed += OnGlassLayerFailed;
@@ -280,6 +281,14 @@ namespace Capsule
                 try { return Autostart.IsEnabled(); }
                 catch (Exception) { return false; }
             };
+            panel.View.LookChosen += look => Guard("theme", delegate
+            {
+                config.Look = Theme.NormalizeLook(look);
+                if (!config.Save(Paths.ConfigFile)) Log.Info("theme: couldn't write config.json; the theme holds only until Capsule restarts");
+                Theme.Choose(config.Look);
+                Theme.Refresh(blurWorks);   // raises Changed, which redraws everything
+                panel.View.ShowRings(config);   // the switches' tiles are drawn with the settings, not by Restyle
+            });
             panel.View.OptionToggled += (name, on) => Guard("settings", delegate { OnOptionToggled(name, on); });
             panel.View.JoinClicked += url => Guard("join", delegate { OpenJoin(url); });
             panel.View.SessionClicked += row => Guard("session", delegate { OpenSession(row); });
@@ -958,6 +967,7 @@ namespace Capsule
                 Clipboard = ClipTile(),
                 Ideas = ideas.Tile(),
                 NeedsYou = NeedsYouTile.From(config.RingOn("claude") ? prompts : null, config.RingOn("codex") ? codexPrompts : null, github.Current, now),
+                Quote = config.DailyQuote ? Quotes.ForDay(DateTime.Today) : null,
             };
         }
 
@@ -1804,6 +1814,7 @@ namespace Capsule
             else if (name == "limit_alerts") config.LimitAlerts = on;
             else if (name == "finished_alerts") config.FinishedAlerts = on;
             else if (name == "unused_alerts") config.UnusedAlerts = on;
+            else if (name == "daily_quote") { config.DailyQuote = on; Render(); }
             else if (name == "device_light") { config.DeviceLight = on; Render(); }
             else if (name == "hide_from_capture") { config.HideFromCapture = on; ApplyCapturePrivacy(); }
             if (name != "autostart") config.Save(Paths.ConfigFile);
@@ -2365,7 +2376,7 @@ namespace Capsule
 
         void OnThemeChanged()
         {
-            Log.Info("theme: " + (Theme.Current.Light ? "light" : "dark") + (Theme.Current.Glass ? ", glass" : ", solid"));
+            Log.Info("theme: " + (Theme.Current.Light ? "light" : "dark") + (Theme.Current.Glass ? ", glass, " : ", solid, ") + Theme.Current.Key);
             ApplyGlass();
             notch.Restyle();
             panel.Restyle(PanelNow());

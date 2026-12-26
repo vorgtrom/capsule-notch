@@ -32,6 +32,14 @@ namespace Capsule
         readonly GlassSurface glass = new GlassSurface();
         readonly StackPanel board = new StackPanel();
         readonly ScrollViewer boardScroll = BodyScroll();
+        // The quote of the day, under the tiles on every tab. It stays put while they scroll.
+        readonly StackPanel quoteFoot = new StackPanel { Visibility = Visibility.Collapsed };
+        readonly TextBlock quoteMark = new TextBlock { Text = "\u201C", FontSize = 34, FontWeight = FontWeights.SemiBold, LineHeight = 34, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Height = 26, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -1, 8, 0) };
+        readonly TextBlock quoteText = new TextBlock { FontSize = 12.5, LineHeight = 18, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock quoteBy = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        Quote quote;
+        double available = double.PositiveInfinity;   // the height the last ConstrainHeight allowed
+        const double QuoteRoom = 260;                 // the tiles keep at least this much: on a very short screen the quote goes first
         readonly DockPanel header = new DockPanel { LastChildFill = false };
         readonly Grid tiles = new Grid();
         readonly Dictionary<Border, int> tileRows = new Dictionary<Border, int>();
@@ -212,6 +220,17 @@ namespace Capsule
             FixGaps();
             boardScroll.Content = tiles;
             board.Children.Add(boardScroll);
+            quoteMark.FontFamily = quoteText.FontFamily = quoteBy.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            quoteFoot.Margin = new Thickness(Pad + 4, 0, Pad + 4, Pad + 2);
+            var words = new StackPanel();
+            words.Children.Add(quoteText);
+            words.Children.Add(quoteBy);
+            var line = new DockPanel();
+            DockPanel.SetDock(quoteMark, Dock.Left);
+            line.Children.Add(quoteMark);
+            line.Children.Add(words);
+            quoteFoot.Children.Add(line);
+            board.Children.Add(quoteFoot);
 
             // The Ideas tile's header and box stay put (moving the box would take its keyboard focus); only the rows
             // and the footer below them are rebuilt on every update.
@@ -417,6 +436,8 @@ namespace Capsule
             StyleAction(githubSave);
             StyleAction(githubOff);
             RestyleWeather();
+            quoteText.Foreground = NotchView.Brush(Palette.Text);
+            quoteMark.Foreground = quoteBy.Foreground = NotchView.Brush(Palette.Secondary);
             reviewResult.Foreground = NotchView.Brush(Palette.Amber);
             githubSettingsResult.Foreground = NotchView.Brush(Palette.Secondary);
             needsYou.Children.Clear();
@@ -456,6 +477,7 @@ namespace Capsule
             googleAccount.Foreground = NotchView.Brush(Palette.Text);
             TintMusic(true);
             BuildPageButtons();   // the settings pages' pills, in the new colours
+            BuildLooks();
             ShowSettingsPage(settingsPage);
             tabBar.Children.Clear();   // the tab icons, in the new colours
             tabButtons.Clear();
@@ -520,8 +542,20 @@ namespace Capsule
             UpdateNeedsYou(m.NeedsYou);
             UpdateFocus(m.Focus);
             UpdateClipboard(m.Clipboard);
+            UpdateQuote(m.Quote);
             UpdateMusic(m.Music);
             TellMonth();
+        }
+
+        // null: switched off.
+        void UpdateQuote(Quote q)
+        {
+            if (q == quote) return;
+            quote = q;
+            quoteText.Text = q != null ? q.Text : "";
+            quoteBy.Text = q != null ? q.Author + ", " + q.Work : "";
+            if (double.IsInfinity(available)) quoteFoot.Visibility = q != null ? Visibility.Visible : Visibility.Collapsed;
+            else ConstrainHeight(available);
         }
 
         public void UpdateMusic(MusicSnapshot model)
@@ -768,7 +802,17 @@ namespace Capsule
             header.Measure(new Size(PanelWidth, double.PositiveInfinity));
             settingsHeader.Measure(new Size(PanelWidth, double.PositiveInfinity));
             tabBar.Measure(new Size(PanelWidth, double.PositiveInfinity));   // DesiredSize includes its margin
-            boardScroll.MaxHeight = Math.Max(1, height - header.DesiredSize.Height - tabBar.DesiredSize.Height);
+            available = height;
+            double room = height - header.DesiredSize.Height - tabBar.DesiredSize.Height, foot = 0;
+            if (quote != null)
+            {
+                quoteFoot.Visibility = Visibility.Visible;   // a hidden element measures as nothing
+                quoteFoot.Measure(new Size(PanelWidth, double.PositiveInfinity));
+                foot = quoteFoot.DesiredSize.Height;
+                if (room - foot < QuoteRoom) foot = 0;
+            }
+            quoteFoot.Visibility = foot > 0 ? Visibility.Visible : Visibility.Collapsed;
+            boardScroll.MaxHeight = Math.Max(1, room - foot);
             settingsPages.Measure(new Size(PanelWidth, double.PositiveInfinity));
             settingsScroll.MaxHeight = Math.Max(1, height - settingsHeader.DesiredSize.Height - settingsPages.DesiredSize.Height - Pad);
             usage.ConstrainHeight(height);
@@ -821,12 +865,14 @@ namespace Capsule
         // Settings in three pages, picked from a row of pills under the header: General, Connections and Keys.
         readonly StackPanel settingsPages = new StackPanel { Orientation = Orientation.Horizontal };
         readonly StackPanel generalPage = new StackPanel(), connectionsPage = new StackPanel(), keysPage = new StackPanel();
+        readonly StackPanel looksBox = new StackPanel();   // the theme gallery
         readonly StackPanel capsuleBox = new StackPanel();
+        public event Action<string> LookChosen;            // a theme's key
         readonly Dictionary<string, Border> pageButtons = new Dictionary<string, Border>();
         readonly Dictionary<string, TextBlock> connectionStatus = new Dictionary<string, TextBlock>();
         readonly Dictionary<string, Action<bool>> connectionOpen = new Dictionary<string, Action<bool>>();   // opens or closes a service's setup
         string settingsPage = "general";
-        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "limit_alerts", "unused_alerts" or "finished_alerts", and its new state
+        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "daily_quote", "limit_alerts", "unused_alerts" or "finished_alerts", and its new state
         public Func<bool> AutostartOn = () => false;
         public string SettingsPage { get { return settingsPage; } }
         readonly System.Collections.Generic.List<TextBlock> settingsLabels = new System.Collections.Generic.List<TextBlock>();
@@ -846,8 +892,10 @@ namespace Capsule
             settings.Children.Add(settingsScroll);
             foreach (StackPanel page in new[] { generalPage, connectionsPage, keysPage }) settingsBody.Children.Add(page);
 
+            looksBox.Margin = new Thickness(Pad, 0, Pad, 8);
+            generalPage.Children.Add(looksBox);
             capsuleBox.Margin = new Thickness(Pad + 4, 0, Pad + 4, 8);
-            generalPage.Children.Add(capsuleBox);   // first: the capsule's own options
+            generalPage.Children.Add(capsuleBox);
             ringsBox.Margin = new Thickness(Pad + 4, 0, Pad + 4, 8);
 
             var opening = new StackPanel { Margin = new Thickness(Pad + 4, 0, Pad + 4, 8) };
@@ -2246,6 +2294,8 @@ namespace Capsule
             capsule.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
             bool sounds = c.Sounds;
             capsule.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
+            bool daily = c.DailyQuote;
+            capsule.Children.Add(SwitchRow("Quote of the day", daily, true, "A line from an old book at the foot of the panel", delegate { if (OptionToggled != null) OptionToggled("daily_quote", !daily); }));
             bool alerts = c.LimitAlerts;
             capsule.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
             bool unused = c.UnusedAlerts;
@@ -2268,6 +2318,111 @@ namespace Capsule
                 lengths.Children.Add(SwitchRow("Quiet while focusing", quiet, true, "Capsule's sounds and limit alerts wait for the break", delegate { if (FocusQuietToggled != null) FocusQuietToggled(!quiet); }));
             }
             RaiseResized();
+        }
+
+        // ---- The theme gallery ----
+
+        // Three to a row: each theme as a small panel in its own colours, for the light or dark mode Windows is in now.
+        void BuildLooks()
+        {
+            string focused = null;   // picking one redraws them all, and the keyboard stays on it
+            foreach (object old in looksBox.Children)
+            {
+                var was = old as Grid;
+                if (was != null) foreach (FrameworkElement b in was.Children) if (b.IsKeyboardFocused) focused = (string)b.Tag;
+            }
+            looksBox.Children.Clear();
+            TextBlock heading = SettingsHeading("Theme");
+            heading.Margin = new Thickness(4, 6, 0, 4);
+            looksBox.Children.Add(heading);
+            var grid = new Grid();
+            for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < Theme.Looks.Length; i++)
+            {
+                if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Border swatch = Swatch(Theme.Looks[i]);
+                Grid.SetRow(swatch, i / 3);
+                Grid.SetColumn(swatch, i % 3);
+                grid.Children.Add(swatch);
+                if ((string)swatch.Tag == focused) swatch.Loaded += delegate { Keyboard.Focus(swatch); };
+            }
+            looksBox.Children.Add(grid);
+        }
+
+        Border Swatch(Theme.Look look)
+        {
+            Theme now = Theme.Current, theme = Theme.For(now.Light, false, look.Key);
+            bool picked = look.Key == now.Key;
+            string key = look.Key;
+
+            // The panel in small: its name, two tiles with a number and a bar, and the wide one under them.
+            var small = new Grid();
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5) });
+            small.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            small.RowDefinitions.Add(new RowDefinition());
+            small.RowDefinitions.Add(new RowDefinition());
+            Border first = SmallTile(theme, Bar(theme.Text, 16), SmallBar(theme, Palette.Yellow, 0.7)), second = SmallTile(theme, Bar(theme.Text, 16), SmallBar(theme, Palette.Green, 0.35));
+            Grid.SetColumn(second, 2);
+            Border wide = SmallTile(theme, Bar(theme.Text, 30), Bar(theme.Secondary, 48));
+            wide.Margin = new Thickness(0, 5, 0, 0);
+            Grid.SetRow(wide, 1);
+            Grid.SetColumnSpan(wide, 3);
+            small.Children.Add(first);
+            small.Children.Add(second);
+            small.Children.Add(wide);
+            var face = new Border { Child = small, Background = theme.SurfaceBrush(), BorderBrush = theme.Brush(theme.TileRim), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(7) };
+            var name = CardView.MakeText(look.Name, 11.5, picked ? Palette.Text : Palette.Secondary, picked ? FontWeights.SemiBold : FontWeights.Normal);
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            name.Margin = new Thickness(0, 4, 0, 0);
+            Brush rest = picked ? NotchView.Brush(Palette.Text) : Brushes.Transparent;
+            var ring = new Border { Child = face, BorderBrush = rest, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(14), Padding = new Thickness(2) };
+            var body = new StackPanel();
+            body.Children.Add(ring);
+            body.Children.Add(name);
+
+            // The picked one is outlined; the keyboard's place is, more faintly.
+            var swatch = new Border { Child = body, Tag = key, Background = Brushes.Transparent, Padding = new Thickness(1, 0, 1, 6), Cursor = Cursors.Hand, Focusable = true, FocusVisualStyle = null };
+            System.Windows.Automation.AutomationProperties.SetName(swatch, look.Name + " theme" + (picked ? ", on" : ""));
+            Action choose = delegate { if (key != Theme.Current.Key && LookChosen != null) LookChosen(key); };
+            swatch.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) { e.Handled = true; choose(); };
+            swatch.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key != Key.Enter && e.Key != Key.Space) return;
+                e.Handled = true;
+                choose();
+            };
+            swatch.GotKeyboardFocus += delegate { ring.BorderBrush = NotchView.Brush(picked ? Palette.Text : Palette.Secondary); };
+            swatch.LostKeyboardFocus += delegate { ring.BorderBrush = rest; };
+            return swatch;
+        }
+
+        static Border SmallTile(Theme theme, UIElement top, UIElement bottom)
+        {
+            var rows = new StackPanel();
+            rows.Children.Add(top);
+            rows.Children.Add(bottom);
+            return new Border { Child = rows, Background = theme.Brush(theme.Tile), BorderBrush = theme.Brush(theme.TileRim), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(5, 1, 5, 6) };
+        }
+
+        static Grid SmallBar(Theme theme, string color, double used)
+        {
+            var bar = new Grid { Height = 4, Margin = new Thickness(0, 5, 0, 0) };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(used, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - used, GridUnitType.Star) });
+            var track = new Border { Background = theme.Brush(theme.Track), CornerRadius = new CornerRadius(2) };
+            Grid.SetColumnSpan(track, 2);
+            bar.Children.Add(track);
+            bar.Children.Add(new Border { Background = theme.Brush(color), CornerRadius = new CornerRadius(2) });
+            return bar;
+        }
+
+        static Border Bar(Color color, double width)
+        {
+            return new Border { Width = width, Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Current.Brush(color), HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 5, 0, 0) };
         }
 
         // A heading and its rows on one tile, like the panel's own tiles. first clears what the box showed before.
