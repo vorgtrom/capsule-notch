@@ -46,6 +46,7 @@ namespace Capsule
         readonly Canvas cellLayer = new Canvas();   // the rings, faded out while the capsule is slim
         readonly List<CellVisual> cells = new List<CellVisual>();
         bool leftEdge, slim, top;
+        bool ringsHidden;   // the capsule is slim: at opacity 0 WPF still ran the spin, about 1.5% of a core
         // Along the top edge the cells sit side by side: each this wide, and the capsule this tall.
         public const double TopCellWidth = 64, TopHeight = 80, TopRingY = 2 + 8 + Ring / 2;
         public bool Top { get { return top; } }
@@ -106,6 +107,12 @@ namespace Capsule
             Geometry shape = Shape;
             glass.Apply(shape, Stretched(false), 0);
             cellLayer.Opacity = Math.Max(0, (t - 0.4) / 0.6);   // the shape first, then the rings
+            bool hidden = cellLayer.Opacity <= 0;
+            if (hidden != ringsHidden)
+            {
+                ringsHidden = hidden;
+                foreach (CellVisual cell in cells) cell.SetActivity(Animate && !hidden);
+            }
             cellLayer.Clip = t < 1 ? shape : null;
             // The line is short, but the pointer finds the capsule along the whole edge it opens to: all but invisible.
             edgeStrip.Visibility = t < 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -186,7 +193,7 @@ namespace Capsule
                 Height = ViewSize.Height;
                 Redraw();
             }
-            for (int i = 0; i < models.Count; i++) cells[i].Apply(models[i], Animate);
+            for (int i = 0; i < models.Count; i++) cells[i].Apply(models[i], Animate && !ringsHidden);
         }
 
         // The theme changed: the next Update rebuilds the pill and its cells in the new colours.
@@ -402,7 +409,7 @@ namespace Capsule
                 }
             }
 
-            void SetActivity(bool animate)
+            public void SetActivity(bool animate)
             {
                 spin.BeginAnimation(RotateTransform.AngleProperty, null);
                 pulse.BeginAnimation(UIElement.OpacityProperty, null);
