@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # to see whether a merged pull request's own run passed
 
 jobs:
   build:
@@ -17,21 +18,43 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # a merge and its two parents, for the next step
+      - name: Has this code already passed?
+        # Merging a pull request that was up to date with main puts the very same files on main. If its run passed, this one
+        # would only repeat it. Any doubt (not a merge, other files, no finished run, no answer) builds as usual.
+        id: before
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if head=$(git rev-parse -q --verify 'HEAD^2') && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; then
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$head&event=pull_request&status=success" --jq .total_count) || runs=0
+            if [ "$runs" -gt 0 ]; then
+              echo "The same files passed in the pull request's run ($head)."
+              echo "passed=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - name: Use a time zone other than UTC
+        if: steps.before.outputs.passed != 'true'
         # GitHub's machines run on UTC, where a local date and a UTC date are always the same day, so the checks that
         # Capsule uses the local one (Codex's day folders) couldn't run. UTC+8, without daylight saving.
         shell: pwsh
         run: Set-TimeZone -Id "Singapore Standard Time"
       - name: Build and run the tests
+        if: steps.before.outputs.passed != 'true'
         shell: cmd
         run: build.cmd
       - name: Render synthetic previews
+        if: steps.before.outputs.passed != 'true'
         shell: pwsh
         run: |
           $env:CAPSULE_DATA = Join-Path $env:RUNNER_TEMP 'capsule-preview-data'
           $process = Start-Process -FilePath .\bin\Capsule.exe -ArgumentList '--preview preview' -WindowStyle Hidden -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw 'Preview failed' }
       - uses: actions/upload-artifact@v7
+        if: steps.before.outputs.passed != 'true'
         with:
           name: capsule-review
           path: |
