@@ -3,18 +3,21 @@ rem Builds Capsule with the C# compiler that ships with Windows (.NET Framework 
 rem Nothing is downloaded. Works from any folder.
 rem   build.cmd       builds into bin\, stopping a running Capsule.exe first (it holds bin\Capsule.exe open)
 rem   build.cmd dev   builds into bin-dev\ and runs the tests there, leaving a running Capsule alone
+rem   build.cmd dev UsageHistory   the same, but runs only that group of tests: for trying a change, not for finishing one
 setlocal
 cd /d "%~dp0"
 set "OUT=bin"
 if /i "%~1"=="dev" set "OUT=bin-dev"
 if not "%~1"=="" if /i not "%~1"=="dev" (
-    echo Usage: build.cmd [dev]
+    echo Usage: build.cmd [dev [test group]]
     exit /b 2
 )
-if not "%~2"=="" (
-    echo Usage: build.cmd [dev]
+if not "%~3"=="" (
+    echo Usage: build.cmd [dev [test group]]
     exit /b 2
 )
+set "ONLY="
+if not "%~2"=="" set "ONLY=--only %~2"
 set "FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
 set "CSC=%FW%\csc.exe"
 set "WPF=%FW%\WPF"
@@ -43,8 +46,8 @@ echo Building Tests.exe
 "%CSC%" %FLAGS% /target:exe /main:Capsule.TestRunner /out:%OUT%\Tests.exe %REFS% %UIREFS% %GLASSREFS% %MUSICREFS% tests\*.cs src\*.cs src\shared\*.cs || goto :fail
 
 echo Running tests
-%OUT%\Tests.exe || goto :fail
-echo Build OK
+%OUT%\Tests.exe %ONLY% || goto :fail
+if defined ONLY (echo Build OK, but only the %~2 tests ran) else echo Build OK
 exit /b 0
 
 :fail
