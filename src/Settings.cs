@@ -31,6 +31,7 @@ namespace Capsule
         public bool DeviceLight = true;   // a ring while an app uses the microphone or camera
         public bool CodexTrustPending;
         public long LastCodexRequestMs;
+        public bool DailyQuote = true;       // the quote of the day at the foot of the panel
         public bool Sounds = true;           // a short sound when a session needs you or finishes
         public string GoogleClientId = "";   // the user's own OAuth client (Desktop app); "" = not set up. Its secret is in google-client-secret.bin
         // Calendars whose box the user changed: calendar id -> shown. The others follow Google's own "selected". Ids
@@ -91,6 +92,7 @@ namespace Capsule
             c.LimitAlerts = Json.Get(o, "limit_alerts") as bool? ?? true;
             c.FinishedAlerts = Json.Get(o, "finished_alerts") as bool? ?? false;
             c.UnusedAlerts = Json.Get(o, "unused_alerts") as bool? ?? false;
+            c.DailyQuote = Json.Get(o, "daily_quote") as bool? ?? true;
             c.Sounds = Json.Get(o, "sounds") as bool? ?? true;
             c.RenewClaudeSignIn = Json.Get(o, "renew_claude_sign_in") as bool? ?? true;
             c.SlimCapsule = Json.Get(o, "slim_capsule") as bool? ?? false;
@@ -145,6 +147,7 @@ namespace Capsule
             d["limit_alerts"] = LimitAlerts;
             d["finished_alerts"] = FinishedAlerts;
             d["unused_alerts"] = UnusedAlerts;
+            d["daily_quote"] = DailyQuote;
             d["sounds"] = Sounds;
             d["renew_claude_sign_in"] = RenewClaudeSignIn;
             d["slim_capsule"] = SlimCapsule;

@@ -32,6 +32,14 @@ namespace Capsule
         readonly GlassSurface glass = new GlassSurface();
         readonly StackPanel board = new StackPanel();
         readonly ScrollViewer boardScroll = BodyScroll();
+        // The quote of the day, under the tiles on every tab. It stays put while they scroll.
+        readonly StackPanel quoteFoot = new StackPanel { Visibility = Visibility.Collapsed };
+        readonly TextBlock quoteMark = new TextBlock { Text = "\u201C", FontSize = 34, FontWeight = FontWeights.SemiBold, LineHeight = 34, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, Height = 26, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -1, 8, 0) };
+        readonly TextBlock quoteText = new TextBlock { FontSize = 12.5, LineHeight = 18, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock quoteBy = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        Quote quote;
+        double available = double.PositiveInfinity;   // the height the last ConstrainHeight allowed
+        const double QuoteRoom = 260;                 // the tiles keep at least this much: on a very short screen the quote goes first
         readonly DockPanel header = new DockPanel { LastChildFill = false };
         readonly Grid tiles = new Grid();
         readonly Dictionary<Border, int> tileRows = new Dictionary<Border, int>();
@@ -212,6 +220,17 @@ namespace Capsule
             FixGaps();
             boardScroll.Content = tiles;
             board.Children.Add(boardScroll);
+            quoteMark.FontFamily = quoteText.FontFamily = quoteBy.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            quoteFoot.Margin = new Thickness(Pad + 4, 0, Pad + 4, Pad + 2);
+            var words = new StackPanel();
+            words.Children.Add(quoteText);
+            words.Children.Add(quoteBy);
+            var line = new DockPanel();
+            DockPanel.SetDock(quoteMark, Dock.Left);
+            line.Children.Add(quoteMark);
+            line.Children.Add(words);
+            quoteFoot.Children.Add(line);
+            board.Children.Add(quoteFoot);
 
             // The Ideas tile's header and box stay put (moving the box would take its keyboard focus); only the rows
             // and the footer below them are rebuilt on every update.
@@ -417,6 +436,8 @@ namespace Capsule
             StyleAction(githubSave);
             StyleAction(githubOff);
             RestyleWeather();
+            quoteText.Foreground = NotchView.Brush(Palette.Text);
+            quoteMark.Foreground = quoteBy.Foreground = NotchView.Brush(Palette.Secondary);
             reviewResult.Foreground = NotchView.Brush(Palette.Amber);
             githubSettingsResult.Foreground = NotchView.Brush(Palette.Secondary);
             needsYou.Children.Clear();
@@ -520,8 +541,20 @@ namespace Capsule
             UpdateNeedsYou(m.NeedsYou);
             UpdateFocus(m.Focus);
             UpdateClipboard(m.Clipboard);
+            UpdateQuote(m.Quote);
             UpdateMusic(m.Music);
             TellMonth();
+        }
+
+        // null: switched off.
+        void UpdateQuote(Quote q)
+        {
+            if (q == quote) return;
+            quote = q;
+            quoteText.Text = q != null ? q.Text : "";
+            quoteBy.Text = q != null ? q.Author + ", " + q.Work : "";
+            if (double.IsInfinity(available)) quoteFoot.Visibility = q != null ? Visibility.Visible : Visibility.Collapsed;
+            else ConstrainHeight(available);
         }
 
         public void UpdateMusic(MusicSnapshot model)
@@ -768,7 +801,17 @@ namespace Capsule
             header.Measure(new Size(PanelWidth, double.PositiveInfinity));
             settingsHeader.Measure(new Size(PanelWidth, double.PositiveInfinity));
             tabBar.Measure(new Size(PanelWidth, double.PositiveInfinity));   // DesiredSize includes its margin
-            boardScroll.MaxHeight = Math.Max(1, height - header.DesiredSize.Height - tabBar.DesiredSize.Height);
+            available = height;
+            double room = height - header.DesiredSize.Height - tabBar.DesiredSize.Height, foot = 0;
+            if (quote != null)
+            {
+                quoteFoot.Visibility = Visibility.Visible;   // a hidden element measures as nothing
+                quoteFoot.Measure(new Size(PanelWidth, double.PositiveInfinity));
+                foot = quoteFoot.DesiredSize.Height;
+                if (room - foot < QuoteRoom) foot = 0;
+            }
+            quoteFoot.Visibility = foot > 0 ? Visibility.Visible : Visibility.Collapsed;
+            boardScroll.MaxHeight = Math.Max(1, room - foot);
             settingsPages.Measure(new Size(PanelWidth, double.PositiveInfinity));
             settingsScroll.MaxHeight = Math.Max(1, height - settingsHeader.DesiredSize.Height - settingsPages.DesiredSize.Height - Pad);
             usage.ConstrainHeight(height);
@@ -826,7 +869,7 @@ namespace Capsule
         readonly Dictionary<string, TextBlock> connectionStatus = new Dictionary<string, TextBlock>();
         readonly Dictionary<string, Action<bool>> connectionOpen = new Dictionary<string, Action<bool>>();   // opens or closes a service's setup
         string settingsPage = "general";
-        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "limit_alerts", "unused_alerts" or "finished_alerts", and its new state
+        public event Action<string, bool> OptionToggled;   // "autostart", "sounds", "daily_quote", "limit_alerts", "unused_alerts" or "finished_alerts", and its new state
         public Func<bool> AutostartOn = () => false;
         public string SettingsPage { get { return settingsPage; } }
         readonly System.Collections.Generic.List<TextBlock> settingsLabels = new System.Collections.Generic.List<TextBlock>();
@@ -2246,6 +2289,8 @@ namespace Capsule
             capsule.Children.Add(SwitchRow("Start with Windows", autostart, true, null, delegate { if (OptionToggled != null) OptionToggled("autostart", !autostart); }));
             bool sounds = c.Sounds;
             capsule.Children.Add(SwitchRow("Sounds", sounds, true, "A short chime when a session needs you or finishes", delegate { if (OptionToggled != null) OptionToggled("sounds", !sounds); }));
+            bool daily = c.DailyQuote;
+            capsule.Children.Add(SwitchRow("Quote of the day", daily, true, "A line from an old book at the foot of the panel", delegate { if (OptionToggled != null) OptionToggled("daily_quote", !daily); }));
             bool alerts = c.LimitAlerts;
             capsule.Children.Add(SwitchRow("Limit alerts", alerts, true, "A notification as a limit nears, or is on pace to run out", delegate { if (OptionToggled != null) OptionToggled("limit_alerts", !alerts); }));
             bool unused = c.UnusedAlerts;

@@ -5,6 +5,9 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- **A quote of the day.** The foot of the panel shows one line a day, with who wrote it and the book it's from. There are
+  56, all from books in the public domain and checked against them. They ship inside Capsule, so nothing is
+  downloaded. Turn off **Quote of the day** in Settings to hide it.
 - **Use it before it resets.** Turn on **Remind me of an unused weekly limit** in Settings, and Capsule tells you once
   when a weekly limit resets within a day and less than half of it is used. Click it for your saved ideas.
 - **Ask Claude about an idea.** Each saved idea has an **Ask** button that puts it in the Ask Claude box, ready for you

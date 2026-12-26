@@ -376,6 +376,7 @@ namespace Capsule
                 Sessions = sessions,
                 Ideas = ideas,
                 Calendar = CalendarDay.Tile(SampleCalendar(now), now, TimeZoneInfo.Local, en),
+                Quote = Quotes.All[0],
             };
         }
 

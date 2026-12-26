@@ -958,6 +958,7 @@ namespace Capsule
                 Clipboard = ClipTile(),
                 Ideas = ideas.Tile(),
                 NeedsYou = NeedsYouTile.From(config.RingOn("claude") ? prompts : null, config.RingOn("codex") ? codexPrompts : null, github.Current, now),
+                Quote = config.DailyQuote ? Quotes.ForDay(DateTime.Today) : null,
             };
         }
 
@@ -1804,6 +1805,7 @@ namespace Capsule
             else if (name == "limit_alerts") config.LimitAlerts = on;
             else if (name == "finished_alerts") config.FinishedAlerts = on;
             else if (name == "unused_alerts") config.UnusedAlerts = on;
+            else if (name == "daily_quote") { config.DailyQuote = on; Render(); }
             else if (name == "device_light") { config.DeviceLight = on; Render(); }
             else if (name == "hide_from_capture") { config.HideFromCapture = on; ApplyCapturePrivacy(); }
             if (name != "autostart") config.Save(Paths.ConfigFile);
