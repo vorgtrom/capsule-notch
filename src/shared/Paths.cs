@@ -43,6 +43,7 @@ namespace Capsule
         public static string UsageHistoryFile { get { return Path.Combine(DataDir, "usage-history.json"); } }
         public static string UsageDetailFile { get { return Path.Combine(DataDir, "usage-detail.json"); } }
         public static string UsageSamplesFile { get { return Path.Combine(DataDir, "usage-samples.json"); } }
+        public static string TilesDir { get { return Path.Combine(DataDir, "tiles"); } }   // made by Settings' Open the folder or Add a sample
         public static string FocusFile { get { return Path.Combine(DataDir, "focus.json"); } }
         public static string IdeasDiscardedFile { get { return Path.Combine(DataDir, "ideas-discarded.json"); } }
         public static string ProbeLogFile { get { return Path.Combine(DataDir, "hook-probe.log"); } }

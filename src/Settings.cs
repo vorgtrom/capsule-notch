@@ -40,6 +40,8 @@ namespace Capsule
         public Dictionary<string, bool> CalendarChoices = new Dictionary<string, bool>();
         // The rings switched off in Settings: name -> on. A ring that isn't listed is on.
         public Dictionary<string, bool> Rings = new Dictionary<string, bool>();
+        // The tile files switched on in Settings, by name without .json. A file that isn't listed is off.
+        public HashSet<string> TileFiles = new HashSet<string>();
         public bool ClipboardHistory;   // the last copies, in memory only
         public bool FocusQuiet = true;         // Capsule's own sounds and alerts wait for the break while you focus
         public int FocusMinutes = 25, ShortBreakMinutes = 5, LongBreakMinutes = 15;
@@ -114,6 +116,8 @@ namespace Capsule
                 foreach (string name in RingNames)
                     if (rings.ContainsKey(name) && rings[name] is bool) c.Rings[name] = (bool)rings[name];
             if (!c.RingOn("claude") && !c.CanTurnOff("claude")) c.Rings["claude"] = true;   // all off, by hand: Claude comes back
+            foreach (object id in Json.Arr(Json.Get(o, "tile_files")) ?? new object[0])
+                if (id is string && TileFolder.IsId((string)id)) c.TileFiles.Add((string)id);
             c.ClipboardHistory = Json.Get(o, "clipboard_history") as bool? ?? true;
             c.FocusQuiet = Json.Get(o, "focus_quiet") as bool? ?? true;
             c.FocusMinutes = Minutes(Json.Get(o, "focus_minutes"), 25, MaxFocusMinutes);
@@ -165,6 +169,9 @@ namespace Capsule
             var rings = new Dictionary<string, object>();
             foreach (KeyValuePair<string, bool> ring in Rings) rings[ring.Key] = ring.Value;
             d["rings"] = rings;
+            var files = new List<string>(TileFiles);
+            files.Sort(StringComparer.Ordinal);
+            d["tile_files"] = files.ToArray();
             d["clipboard_history"] = ClipboardHistory;
             d["focus_quiet"] = FocusQuiet;
             d["focus_minutes"] = FocusMinutes;
