@@ -748,6 +748,7 @@ when it starts.
 `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, stops a running copy, and runs the tests. `build.cmd dev`
 builds into `bin-dev\` instead and leaves a running Capsule alone; only one Capsule runs at a time, so it's for tests
 and `--preview`, not a second copy. `bin\Tests.exe --groups` shows how many checks each group ran.
+`build.cmd dev UsageHistory` runs just that group, for trying a change quickly; run them all before you finish.
 
 GitHub builds and tests every pull request and every change to `main` the same way, on Windows.
 

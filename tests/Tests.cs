@@ -8,6 +8,8 @@ namespace Capsule
     public static class TestRunner
     {
         static int passed, failed;
+        static string only;   // --only NotchView: run just that group
+        static bool found;
         static bool groups;   // each group's count too: with --groups, and always on GitHub Actions (which sets CI=true)
 
         [STAThread]
@@ -38,7 +40,8 @@ namespace Capsule
                 Console.WriteLine(passed + " passed, " + failed + " failed");
                 return failed == 0 ? 0 : 1;
             }
-            groups = (args.Length == 1 && args[0] == "--groups") || Environment.GetEnvironmentVariable("CI") == "true";
+            if (args.Length == 2 && args[0] == "--only") only = args[1];
+            groups = only != null || (args.Length == 1 && args[0] == "--groups") || Environment.GetEnvironmentVariable("CI") == "true";
             // The hook's client only talks to a server that is Capsule.exe: for the tests, that is this process.
             PipePeer.ExpectedImageForTests = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
             // Keep everything the tests write out of the real data folder (child processes inherit this too).
@@ -116,12 +119,19 @@ namespace Capsule
             Run("RingsFocusClipboard", RingsFocusClipboardTests.Run);
             Run("FocusHeat", FocusHeatTests.Run);
             Run("ShareCard", ShareCardTests.Run);
+            if (only != null && !found)
+            {
+                Console.WriteLine("No test group is called " + only + ". Tests.exe --groups lists them.");
+                return 1;
+            }
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
 
         static void Run(string name, Action group)
         {
+            if (only != null && !name.Equals(only, StringComparison.OrdinalIgnoreCase)) return;
+            found = true;
             int before = passed;
             try { group(); }
             catch (Exception e) { failed++; Console.WriteLine("FAIL " + name + " threw " + e); }
