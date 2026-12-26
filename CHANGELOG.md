@@ -3,6 +3,13 @@
 Each version's notes, newest first. The [Releases page](https://github.com/vorgtrom/capsule-notch/releases) has the
 download for each one. A release takes its notes from its section here.
 
+## Unreleased
+
+- **Use it before it resets.** Turn on **Remind me of an unused weekly limit** in Settings, and Capsule tells you once
+  when a weekly limit resets within a day and less than half of it is used. Click it for your saved ideas.
+- **Ask Claude about an idea.** Each saved idea has an **Ask** button that puts it in the Ask Claude box, ready for you
+  to check and send.
+
 ## v1.17.1
 
 Fixes from a full review. Nothing new to set up.

@@ -27,6 +27,7 @@ namespace Capsule
             SignInReplacesTheNumbers();
             IdeasBoxSurvivesUpdates();
             AskClaudeBox();
+            AnIdeaGoesToTheAskBox();
             PastedParagraphsAreJoined();
             SettingsShowWhatIsSaved();
             TheSecretBoxIsWriteOnly();
@@ -699,6 +700,19 @@ namespace Capsule
             TestRunner.Check(Controller.AskLink(new string('中', PanelView.AskMaxChars), false).Length > Controller.AskLinkMax, "a long Chinese prompt is too long for the link, and is refused rather than cut");
             string longer = new string('x', PanelView.AskMaxChars - 1) + "😀";
             TestRunner.Eq(new string('x', PanelView.AskMaxChars - 1), Uri.UnescapeDataString(Controller.AskLink(longer, false).Substring(25)), "a prompt over the limit is cut without splitting a character");
+        }
+
+        static void AnIdeaGoesToTheAskBox()
+        {
+            var view = new PanelView();
+            view.Update(Sample(2));
+            view.SelectTab("ideas");
+            Lay(view);
+            TestRunner.Check(HasText(view, "Ask"), "a saved idea has Ask");
+            view.AskIdea("idea 1");
+            TestRunner.Check(view.Tab == PanelView.HomeTab && view.AskBox.Text == "idea 1", "it goes to Home's Ask box, not sent");
+            view.AskIdea("idea 0");
+            TestRunner.Eq("idea 1\nidea 0", view.AskBox.Text.Replace("\r", ""), "and never replaces what's typed there");
         }
 
         static void IdeasBoxSurvivesUpdates()

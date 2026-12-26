@@ -1238,6 +1238,18 @@ namespace Capsule
             calendar.PanelOpened(Clock.NowMs());
         }
 
+        // The unused reminder's click: your saved ideas, each with Ask, or Home and its Ask box when there are none.
+        void OpenSomethingToRun()
+        {
+            if (disposed) return;
+            Guard("unused reminder", delegate
+            {
+                OpenPanel(false);
+                IdeasTile saved = ideas.Tile();   // connected but empty: Notion is only read once the panel opens
+                if (saved.Configured || saved.Rows.Count > 0) panel.View.SelectTab("ideas");
+            });
+        }
+
         void OpenAlertPanel()
         {
             if (!disposed) Guard("alert panel", delegate { OpenPanel(false); });
@@ -1481,6 +1493,11 @@ namespace Capsule
                     Log.Info("limits: alert shown");
                     tray.Balloon("Capsule", text, OpenAlertPanel);
                 }
+                string unused = LimitAlerts.Unused(samples, r, config.UnusedAlerts, now, CultureInfo.CurrentCulture);
+                if (unused == null) continue;
+                Log.Info("limits: unused reminder " + (Quiet ? "held for the break" : "shown"));
+                if (Quiet) heldAlerts.Add(unused);
+                else tray.Balloon("Capsule", unused, OpenSomethingToRun);
             }
             if (changed) samples.Save(Paths.UsageSamplesFile);
             ShowUsageIfOpen();
@@ -1786,6 +1803,7 @@ namespace Capsule
             }
             else if (name == "limit_alerts") config.LimitAlerts = on;
             else if (name == "finished_alerts") config.FinishedAlerts = on;
+            else if (name == "unused_alerts") config.UnusedAlerts = on;
             else if (name == "device_light") { config.DeviceLight = on; Render(); }
             else if (name == "hide_from_capture") { config.HideFromCapture = on; ApplyCapturePrivacy(); }
             if (name != "autostart") config.Save(Paths.ConfigFile);

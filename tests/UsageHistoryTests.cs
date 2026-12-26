@@ -750,6 +750,7 @@ namespace Capsule
             SkipsLateAndMovedResets();
             ResetNamesMatchTheWarnings();
             NamesAndGaps();
+            UnusedWeeklyLimit();
         }
 
         static Reading R(double used, long at, string provider = "claude")
@@ -759,6 +760,40 @@ namespace Capsule
                 ? new LimitWindow { Id = "five_hour", Label = "Current session", Used = used, ResetsAtMs = Reset }
                 : new LimitWindow { Id = "primary", Label = "5-hour limit", Used = used, ResetsAtMs = Reset });
             return r;
+        }
+
+        static void UnusedWeeklyLimit()
+        {
+            Func<double, long, string, string, Reading> week = (used, left, provider, id) =>
+            {
+                var r = new Reading { Provider = provider, Status = "ok", DataAtMs = Now };
+                r.Windows.Add(new LimitWindow { Id = id, Label = "Weekly limit", Used = used, ResetsAtMs = Now + left });
+                return r;
+            };
+            Func<Reading, string> fresh = r => LimitAlerts.Unused(new SampleStore(), r, true, Now, En);
+            const long H = 60 * Min;
+            var s = new SampleStore();
+            string first = LimitAlerts.Unused(s, week(38, 8 * H, "claude", "seven_day"), true, Now, En);
+            TestRunner.Check(first != null && first.StartsWith("Claude's weekly limit still has 62% left. It resets ", StringComparison.Ordinal) && first.EndsWith(", in 8 hr.", StringComparison.Ordinal), "most of the week unused: " + first);
+            string path = Path.Combine(TestRunner.NewTempDir(), "usage-samples.json");
+            s.Save(path);
+            Reading later = week(40, 8 * H, "claude", "seven_day");
+            later.DataAtMs = Now + Min;
+            TestRunner.Eq(null, LimitAlerts.Unused(SampleStore.Load(path), later, true, Now + Min, En), "once per window, also after a restart");
+            TestRunner.Check(fresh(week(0, 24 * H, "claude", "seven_day")) != null, "nothing used, exactly a day ahead: yes");
+            TestRunner.Eq(null, fresh(week(38, 25 * H, "claude", "seven_day")), "more than a day ahead: not yet");
+            TestRunner.Eq(null, fresh(week(50, 8 * H, "claude", "seven_day")), "half used: nothing");
+            TestRunner.Eq(null, fresh(week(38, -Min, "claude", "seven_day")), "already reset: nothing");
+            TestRunner.Eq(null, fresh(week(10, 8 * H, "claude", "seven_day_opus")), "one model's weekly limit: nothing");
+            TestRunner.Eq(null, fresh(week(10, 2 * H, "claude", "five_hour")), "the 5-hour limit: nothing");
+            TestRunner.Check((fresh(week(10, 8 * H, "codex", "secondary")) ?? "").StartsWith("Codex's weekly limit still has 90% left.", StringComparison.Ordinal), "Codex's weekly limit too");
+            TestRunner.Eq(null, LimitAlerts.Unused(new SampleStore(), week(38, 8 * H, "claude", "seven_day"), false, Now, En), "off: nothing");
+            string settings = Path.Combine(TestRunner.NewTempDir(), "config.json");
+            Config c = Config.Load(settings);
+            TestRunner.Check(!c.UnusedAlerts, "the reminder starts off");
+            c.UnusedAlerts = true;
+            c.Save(settings);
+            TestRunner.Check(Config.Load(settings).UnusedAlerts, "and stays on after a restart");
         }
 
         static List<string> Feed(SampleStore s, Reading r, bool enabled = true)

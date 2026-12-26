@@ -24,6 +24,7 @@ namespace Capsule
         public bool UsageByProject;
         public bool LimitAlerts = true;      // notifications as a limit nears, or is on pace to run out before it resets
         public bool FinishedAlerts;
+        public bool UnusedAlerts;            // a notification when most of a weekly limit is about to go unused
         public bool RenewClaudeSignIn = true;
         public bool SlimCapsule;   // a thin line on the screen edge until the pointer comes to it
         public bool HideFromCapture;      // the panel, cards and news stay out of screen shares, recordings and screenshots
@@ -89,6 +90,7 @@ namespace Capsule
             c.UsageByProject = Json.Get(o, "usage_by_project") as bool? ?? false;
             c.LimitAlerts = Json.Get(o, "limit_alerts") as bool? ?? true;
             c.FinishedAlerts = Json.Get(o, "finished_alerts") as bool? ?? false;
+            c.UnusedAlerts = Json.Get(o, "unused_alerts") as bool? ?? false;
             c.Sounds = Json.Get(o, "sounds") as bool? ?? true;
             c.RenewClaudeSignIn = Json.Get(o, "renew_claude_sign_in") as bool? ?? true;
             c.SlimCapsule = Json.Get(o, "slim_capsule") as bool? ?? false;
@@ -142,6 +144,7 @@ namespace Capsule
             d["usage_by_project"] = UsageByProject;
             d["limit_alerts"] = LimitAlerts;
             d["finished_alerts"] = FinishedAlerts;
+            d["unused_alerts"] = UnusedAlerts;
             d["sounds"] = Sounds;
             d["renew_claude_sign_in"] = RenewClaudeSignIn;
             d["slim_capsule"] = SlimCapsule;

@@ -143,8 +143,9 @@ Each shortcut can be changed in Settings. Ctrl+Alt+N isn't Ctrl+Alt+Space, becau
   recordings and screenshots, so your prompts and project names don't show on a call. The rings stay visible.
 
 **Settings (⚙ in the panel)** has three pages:
-- **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Limit alerts, Notify when long
-  turns finish, Clipboard history), which tab the panel opens on, the rings, and the focus lengths.
+- **General:** the capsule's own options (Slim capsule, Start with Windows, Sounds, Limit alerts, Remind me of an
+  unused weekly limit, Notify when long turns finish, Clipboard history), which tab the panel opens on, the rings, and
+  the focus lengths.
 - **Connections:** Google Calendar, Weather, GitHub checks and Ideas → Notion, one line each with how it stands
   ("Off", your city, "Connected"). Click one to set it up.
 - **Keys:** the shortcuts for the panel and Ideas, Capture, and Mute microphone.
@@ -357,6 +358,10 @@ Windows notifications from Capsule's tray icon, each once per limit window. Clic
   hour-long cache, once per reply. An answer after that re-reads the whole conversation.)
 
 Untick **Limit alerts** in the menu to turn them off. While you focus, they wait for your break.
+
+Turn on **Remind me of an unused weekly limit** in Settings to hear once when a weekly limit resets within a day and less
+than half of it is used: "Claude's weekly limit still has 62% left. It resets Sat 12:00 AM, in 8 hr." Click it for your
+saved ideas; **Ask** puts one in the Ask Claude box. Capsule never sends it for you. The switch starts off.
 
 Turn on **Notify when long turns finish** in the menu to get a notice when a Claude Code or Codex turn takes at
 least five minutes. Click it to open the panel. The switch starts off. During Focus, or while the app that ran it is in
