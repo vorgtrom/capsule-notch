@@ -4,8 +4,11 @@ name: Build and test
 
 on:
   pull_request:
+    # Text that isn't built or tested needs no Windows machine. privacy.html stays in: a test reads it.
+    paths: ['**', '!**/*.md', '!LICENSE', '!docs/**', 'docs/privacy.html']
   push:
     branches: [main]
+    paths: ['**', '!**/*.md', '!LICENSE', '!docs/**', 'docs/privacy.html']
   workflow_dispatch:
 
 permissions:
