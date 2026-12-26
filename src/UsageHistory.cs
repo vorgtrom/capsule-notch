@@ -292,7 +292,7 @@ namespace Capsule
                 }
 
                 List<LogLine> lines;
-                long consumed = ReadBatch(log.Path, offset, budget, out lines);
+                long consumed = ReadBatch(log.Path, offset, budget, log.Codex ? UsageLogs.MayBeCodex : (LineFilter)UsageLogs.MayBeClaude, out lines);
                 if (consumed < 0) continue;
                 budget -= consumed;
                 long totalsFrom = totalsMark.Offset, detailFrom = detailMark == null ? long.MaxValue : detailMark.Offset;
@@ -447,11 +447,19 @@ namespace Capsule
         // consumed (up to the last complete line), or -1 when the file can't be read now.
         public static long ReadLines(string path, long offset, long budget, out List<string> lines)
         {
+            return ReadLines(path, offset, budget, null, out lines);
+        }
+
+        // Only the lines `wanted` says yes to (null: all of them). The bytes consumed count every line.
+        internal static long ReadLines(string path, long offset, long budget, LineFilter wanted, out List<string> lines)
+        {
             List<LogLine> batch;
-            long consumed = ReadBatch(path, offset, budget, out batch);
+            long consumed = ReadBatch(path, offset, budget, wanted, out batch);
             lines = batch.Select(line => line.Text).ToList();
             return consumed;
         }
+
+        internal delegate bool LineFilter(byte[] log, int start, int end);
 
         struct LogLine
         {
@@ -459,7 +467,7 @@ namespace Capsule
             internal string Text;
         }
 
-        static long ReadBatch(string path, long offset, long budget, out List<LogLine> lines)
+        static long ReadBatch(string path, long offset, long budget, LineFilter wanted, out List<LogLine> lines)
         {
             lines = new List<LogLine>();
             try
@@ -468,7 +476,7 @@ namespace Capsule
                 {
                     stream.Seek(offset, SeekOrigin.Begin);
                     var data = new MemoryStream();
-                    var buffer = new byte[Block];
+                    var buffer = new byte[Math.Max(4096, Math.Min(Block, stream.Length - offset))];   // a log usually grew by far less than a block
                     int n;
                     long lastNewline = -1;
                     while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
@@ -487,7 +495,7 @@ namespace Capsule
                         if (bytes[i] != (byte)'\n') continue;
                         int end = i;
                         while (end > start && bytes[end - 1] == (byte)'\r') end--;
-                        if (end > start)
+                        if (end > start && (wanted == null || wanted(bytes, start, end)))
                             lines.Add(new LogLine { Offset = offset + start, Text = Files.Utf8.GetString(bytes, start, end - start) });
                         start = i + 1;
                     }

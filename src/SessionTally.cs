@@ -149,7 +149,7 @@ namespace Capsule
             while (e.Offset < length)
             {
                 List<string> lines;
-                long consumed = UsageScanner.ReadLines(e.Path, e.Offset, BudgetBytes, out lines);
+                long consumed = UsageScanner.ReadLines(e.Path, e.Offset, BudgetBytes, UsageLogs.MayBeClaude, out lines);
                 if (consumed <= 0) break;   // unreadable now, or no complete line yet
                 lock (gate)
                 {
