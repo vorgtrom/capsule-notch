@@ -19,6 +19,7 @@ namespace Capsule
             ReadsTheCredential();
             ParsesNamedWindows();
             ParsesTheLimitsShapeWithoutTwins();
+            KeepsDistinctWeeklyLimits();
             RejectsGarbage();
             ReadsRetryAfter();
             ErrorReplyCutOffStillReturnsStatus();
@@ -69,6 +70,30 @@ namespace Capsule
             TestRunner.Eq(3, windows.Count, "session and weekly from the named fields, scoped from limits");
             TestRunner.Eq("five_hour", windows[0].Id, "named session kept");
             TestRunner.Eq("Weekly scoped", windows[2].Label, "limits-only window added");
+        }
+
+        static void KeepsDistinctWeeklyLimits()
+        {
+            var windows = ClaudeUsage.Parse("{\"limits\":[" +
+                "{\"kind\":\"weekly\",\"percent\":20,\"resets_at\":\"2027-01-01T01:00:00Z\"}," +
+                "{\"kind\":\"weekly_all\",\"percent\":20,\"resets_at\":\"2027-01-01T01:00:00Z\"}," +
+                "{\"kind\":\"weekly\",\"percent\":72,\"resets_at\":\"2027-01-03T01:00:00Z\"}]}");
+            TestRunner.Eq(2, windows.Count, "collapse the weekly alias but keep the later reset");
+            var reading = new Reading { Provider = "claude", Status = "ok", DataAtMs = Exp, Windows = windows };
+            TestRunner.Near(72, reading.DisplayWindow.Used, "the ring sees the fuller weekly limit");
+            var store = new SampleStore();
+            store.Record(reading, Exp);
+            TestRunner.Eq(2, store.Samples.Count, "record both weekly windows in one reading");
+            TestRunner.Check(!store.Record(reading, Exp), "recording the same reading again adds no samples");
+
+            var aliases = ClaudeUsage.Parse("{\"seven_day\":{\"utilization\":20,\"resets_at\":\"2027-01-01T00:59:59Z\"}," +
+                "\"limits\":[{\"kind\":\"weekly\",\"percent\":21,\"resets_at\":\"2027-01-01T01:00:01Z\"}]}");
+            TestRunner.Eq(1, aliases.Count, "a reset drifting by seconds is still the same weekly window");
+            TestRunner.Near(20, aliases[0].Used, "the named reading wins over its alias");
+
+            var scoped = ClaudeUsage.Parse("{\"seven_day\":{\"utilization\":20,\"resets_at\":\"2027-01-01T01:00:00Z\"}," +
+                "\"limits\":[{\"kind\":\"weekly_opus\",\"percent\":20,\"resets_at\":\"2027-01-01T01:00:00Z\"}]}");
+            TestRunner.Check(scoped.Exists(w => w.Id == "seven_day_opus"), "matching usage and reset do not make Opus an all-model alias");
         }
 
         static void RejectsGarbage()

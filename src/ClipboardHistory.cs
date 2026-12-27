@@ -270,7 +270,23 @@ namespace Capsule
 
         static string Shorten(string s)
         {
-            return s.Length <= PreviewChars ? s : s.Substring(0, PreviewChars - 1) + "…";
+            if (s.Length <= PreviewChars) return s;
+            // Leave room for the ellipsis without splitting a surrogate pair or a combining sequence.
+            TextElementEnumerator elements = StringInfo.GetTextElementEnumerator(s);
+            int cut = 0, regionalCount = 0;
+            while (elements.MoveNext() && elements.ElementIndex < PreviewChars)
+            {
+                // .NET Framework treats joined emoji, modifiers and the two halves of a flag as separate elements.
+                int i = elements.ElementIndex;
+                int code = char.IsSurrogatePair(s, i) ? char.ConvertToUtf32(s, i) : s[i];
+                regionalCount = code >= 0x1F1E6 && code <= 0x1F1FF ? regionalCount + 1 : 0;
+                if (regionalCount > 0 && regionalCount % 2 == 0) continue;
+                if (s[i] == '\u200D' || (i > 0 && s[i - 1] == '\u200D')) continue;
+                if (code >= 0x1F3FB && code <= 0x1F3FF) continue;   // skin tone
+                if (code >= 0xE0020 && code <= 0xE007F) continue;   // flag tags
+                cut = i;
+            }
+            return s.Substring(0, cut) + "…";
         }
 
         // Reads the clipboard into an item: null when there is nothing to keep, or it is private. May throw while another

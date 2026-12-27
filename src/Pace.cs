@@ -46,7 +46,9 @@ namespace Capsule
             foreach (LimitWindow w in r.Windows)
             {
                 if (w.ResetsAtMs <= 0) continue;
-                if (Samples.Any(s => s.Provider == r.Provider && s.Window == w.Id && s.AtMs == r.DataAtMs)) continue;
+                long minute = Minute(w.ResetsAtMs);
+                if (Samples.Any(s => s.Provider == r.Provider && s.Window == w.Id && s.AtMs == r.DataAtMs
+                    && Minute(s.ResetMs) == minute)) continue;
                 Samples.Add(new UsageSample { Provider = r.Provider, Window = w.Id, AtMs = r.DataAtMs, ResetMs = w.ResetsAtMs, Used = w.Used });
                 added = true;
             }
@@ -293,7 +295,10 @@ namespace Capsule
                 if (now - minute * 60000 > Pace.Hour) continue;
 
                 Reading reading = current(parts[0]);
-                LimitWindow window = reading == null ? null : reading.Windows.Find(w => w.Id == parts[1]);
+                // Another window of the same kind can reset later. Prefer the one that triggered the warning.
+                LimitWindow window = reading == null ? null :
+                    reading.Windows.Find(w => w.Id == parts[1] && SampleStore.Minute(w.ResetsAtMs) == minute)
+                    ?? reading.Windows.Find(w => w.Id == parts[1]);
                 // The saved minute identifies the window even when the reading includes seconds.
                 if (window != null && SampleStore.IsFresh(reading, now) && window.Used >= 80 &&
                     window.ResetsAtMs > now && SampleStore.Minute(window.ResetsAtMs) != minute) continue;

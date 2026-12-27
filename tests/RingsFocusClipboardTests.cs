@@ -220,6 +220,24 @@ namespace Capsule
             TestRunner.Check(ClipboardHistory.FromText(new string('x', ClipboardHistory.MaxTextChars + 1), Now) == null, "too long: not kept");
             TestRunner.Check(ClipboardHistory.FromText(new string('x', 500), Now).Preview.Length <= ClipboardHistory.PreviewChars, "a long preview is cut");
 
+            string prefix = new string('x', ClipboardHistory.PreviewChars - 2);
+            string emoji = "\U0001F642";
+            ClipItem cut = ClipboardHistory.FromText(prefix + emoji + "more", Now);
+            TestRunner.Eq(prefix + "\u2026", cut.Preview, "no half emoji before the ellipsis");
+            TestRunner.Eq(prefix + emoji + "more", cut.Text, "the full copy stays intact");
+            TestRunner.Eq(prefix + emoji, ClipboardHistory.FromText(prefix + emoji, Now).Preview, "an exact fit keeps the emoji");
+            TestRunner.Eq(prefix + "\u2026", ClipboardHistory.FromText(prefix + "\u2764\uFE0Fmore", Now).Preview,
+                "keep the emoji variation selector with its base");
+            foreach (string group in new[] { "\U0001F44D\U0001F3FD", "\U0001F1F2\U0001F1FE", "\U0001F469\u200D\U0001F4BB" })
+                for (int inside = 1; inside < group.Length; inside++)
+                {
+                    string pad = new string('x', ClipboardHistory.PreviewChars - 1 - inside);
+                    TestRunner.Eq(pad + "\u2026", ClipboardHistory.FromText(pad + group + "more", Now).Preview,
+                        "keep skin tone, flag and joined emoji together at offset " + inside);
+                }
+            string fits = prefix.Substring(1) + emoji;
+            TestRunner.Eq(fits + "\u2026", ClipboardHistory.FromText(fits + "more", Now).Preview, "a complete emoji before the ellipsis stays");
+
             var h = new ClipboardHistory();
             TestRunner.Check(h.Add(ClipboardHistory.FromText("a", Now)), "added");
             h.Add(ClipboardHistory.FromText("b", Now));

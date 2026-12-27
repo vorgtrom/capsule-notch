@@ -1028,6 +1028,13 @@ namespace Capsule
             reading.Windows[0].ResetsAtMs = Reset + 20000;
             TestRunner.Eq(1, ResetAlerts(sameMinute, Reset, reading).Count, "seconds within the same minute do not create a new instance");
 
+            var weekly = new SampleStore();
+            weekly.Sent.Add(AlertKey(window: "seven_day"));
+            var weeks = new Reading { Provider = "claude", Status = "ok", DataAtMs = Reset };
+            weeks.Windows.Add(new LimitWindow { Id = "seven_day", Used = 90, ResetsAtMs = Reset + Hour });
+            weeks.Windows.Add(new LimitWindow { Id = "seven_day", Used = 85, ResetsAtMs = Reset });
+            TestRunner.Eq(1, ResetAlerts(weekly, Reset, weeks).Count, "a later weekly window cannot suppress the one resetting now");
+
             var low = new SampleStore();
             low.Sent.Add(AlertKey());
             reading.Windows[0].Used = 79;
