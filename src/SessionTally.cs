@@ -35,9 +35,8 @@ namespace Capsule
     }
 
     // Each Claude Code session's use, read from its own transcript (~/.claude/projects/<project>/<session id>.jsonl).
-    // Only new lines are read, and only the model and token counts are kept. A session is read again when it has had an
-    // event since, at most every EveryMs while it works, and at once when it stops working. Update runs on one worker
-    // thread at a time; For may be called from any thread.
+    // Token counts use new lines only. For a submitted prompt, also check the end of the log for a missing stop
+    // event. Update runs on one worker thread at a time. Readers take the lock only for in-memory data.
     public sealed class SessionTally
     {
         public const long EveryMs = 10 * 1000;
@@ -48,6 +47,9 @@ namespace Capsule
         {
             public string Path;      // null until found
             public long Offset, ReadAtMs, SeenAt = -1;
+            public long PromptAt, CheckedAt, CheckedLength;
+            public DateTime CheckedWrite;
+            public string Outcome;
             public readonly HashSet<string> Keys = new HashSet<string>();   // a reply is written as several lines with the same usage
             public readonly SessionUse Use = new SessionUse();
         }
@@ -112,11 +114,20 @@ namespace Capsule
                     if (!entries.TryGetValue(s.SessionId, out e)) entries[s.SessionId] = e = new Entry();
                 }
                 bool due = e.SeenAt != s.At && (now - e.ReadAtMs >= EveryMs || s.State != States.Working);
-                if (!due) continue;
-                e.SeenAt = s.At;
-                e.ReadAtMs = now;
-                try { changed |= Read(s.SessionId, e); }
-                catch (Exception) { }   // read again after the next event
+                // Claude can append the outcome after the hook fires, with no further hook to trigger a read.
+                bool check = s.Event == "UserPromptSubmit" && now - s.At <= Sessions.StaleMs &&
+                    (due || now - e.CheckedAt >= EveryMs);
+                if (!due && !check) continue;
+                if (due) { e.SeenAt = s.At; e.ReadAtMs = now; }
+                if (check) e.CheckedAt = now;
+                try
+                {
+                    if (e.Path == null) e.Path = Find(s.SessionId);
+                    if (e.Path == null) continue;
+                    if (check) changed |= CheckPrompt(s, e);
+                    if (due) changed |= Read(e);
+                }
+                catch (Exception) { }   // the transcript may still be opening
             }
             lock (gate)
             {
@@ -127,10 +138,59 @@ namespace Capsule
             return changed;
         }
 
-        bool Read(string id, Entry e)
+        internal string PromptOutcome(SessionStatus s)
         {
-            if (e.Path == null) e.Path = Find(id);
-            if (e.Path == null) return false;
+            lock (gate)
+            {
+                Entry e;
+                return entries.TryGetValue(s.SessionId, out e) && e.PromptAt == s.At ? e.Outcome : null;
+            }
+        }
+
+        bool CheckPrompt(SessionStatus s, Entry e)
+        {
+            var file = new FileInfo(e.Path);
+            long length = file.Length;
+            DateTime written = file.LastWriteTimeUtc;
+            if (e.PromptAt == s.At && e.CheckedLength == length && e.CheckedWrite == written) return false;
+            string tail = Files.ReadTail(e.Path, 64 * 1024);
+            if (tail == null) return false;
+            string result = ReadPromptOutcome(tail, s);
+            e.CheckedLength = length;
+            e.CheckedWrite = written;
+            lock (gate)
+            {
+                bool changed = result != e.Outcome;
+                e.PromptAt = s.At;
+                e.Outcome = result;
+                return changed;
+            }
+        }
+
+        // Only explicit outcomes for this submission count. A full usage ring alone cannot tell us a turn stopped.
+        static string ReadPromptOutcome(string tail, SessionStatus s)
+        {
+            string[] lines = tail.Split('\n');
+            for (int i = lines.Length - 1; i >= 0; i--)
+            {
+                string line = lines[i];
+                if (!line.Contains("\"assistant\"") && !line.Contains("\"startedNoTurn\"")) continue;
+                object row = Json.TryParse(line);
+                if (Json.Str(Json.Get(row, "sessionId")) != s.SessionId || Json.Get(row, "isSidechain") as bool? == true) continue;
+                long at = Clock.ParseIsoMs(Json.Str(Json.Get(row, "timestamp")));
+                if (at < s.At) continue;
+                string type = Json.Str(Json.Get(row, "type"));
+                if (type == "assistant")
+                    return Json.Get(row, "isApiErrorMessage") as bool? == true && Json.Str(Json.Get(row, "error")) == "rate_limit"
+                        ? States.Stopped : null;
+                if (type == "attachment" && Json.Get(row, "startedNoTurn") as bool? == true &&
+                    Json.Str(Json.Get(row, "attachment", "hookEvent")) == "UserPromptSubmit") return States.Idle;
+            }
+            return null;
+        }
+
+        bool Read(Entry e)
+        {
             long length = new FileInfo(e.Path).Length;
             if (length < e.Offset)   // rewritten: count again from the start
             {

@@ -712,8 +712,9 @@ redirects, so a request can't end up anywhere else.
   and what Claude did last, by a file's name or a command's own short description ("Edited middleware.ts"). It never
   records a folder path, file contents, a command's text, or anything Claude reads or writes. The file is deleted when
   the session ends, and nothing in it goes into Capsule's log.
-- Each session's model and tokens come from its own log in `~/.claude/projects`, read only when it has news, and kept
-  in memory.
+- Each Claude Code session's model and token counts come from its log in `~/.claude/projects`. If a prompt has no
+  follow-up hook, Capsule checks the last 64 KiB of that log for a rate limit or a turn that never started. It keeps
+  the result in memory and does not save the log text.
 - Capsule reads the end of Codex's recent session logs every couple of seconds to see when a turn starts and ends, with
   the model and token counts, and each log's first line once for the chat's id and its project folder's name. It scans
   Codex's day folders every 15 seconds for logs written recently. This is shown and held in memory only, never saved or

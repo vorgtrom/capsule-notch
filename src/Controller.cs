@@ -116,7 +116,8 @@ namespace Capsule
             Reading cachedClaude, cachedCodex;
             cached.TryGetValue("claude", out cachedClaude);
             cached.TryGetValue("codex", out cachedCodex);
-            sessions = new SessionsModule(Paths.SessionsDir, Paths.ClaudeSettings);
+            tally = new SessionTally(Paths.ClaudeDir);
+            sessions = new SessionsModule(Paths.SessionsDir, Paths.ClaudeSettings, tally);
             finishedAlerts = new FinishedAlerts(sessions.All);
             sessions.Changed += OnSessionsChanged;
             ReadClaudeHookHealth();
@@ -167,7 +168,6 @@ namespace Capsule
                     + (scoopInstall ? "copy the update command." : "open its download page."));
             };
             codexActivity = new CodexActivity(Paths.CodexHome, folderTime);
-            tally = new SessionTally(Paths.ClaudeDir);
             focus.SetLengths(config.FocusMinutes, config.ShortBreakMinutes, config.LongBreakMinutes);
             lastActivity = sessions.Activity;
             blurWorks = GlassLayer.Supported;   // asked here, on the UI thread, which then runs the blur
