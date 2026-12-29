@@ -15,6 +15,7 @@ namespace Capsule
         public static void Run()
         {
             LoadsAndAppliesStaleness();
+            RejectedPromptStopsTheRing();
             AggregatesWaitingOverWorking();
             PicksRowsForTheCard();
             BuildsTheClaudeCard();
@@ -44,6 +45,56 @@ namespace Capsule
             TestRunner.Eq(States.Working, list.Find(s => s.SessionId == "a").State, "recent working stays working");
             TestRunner.Eq(States.Idle, list.Find(s => s.SessionId == "b").State, "silent for 30 min: idle");
             TestRunner.Check(!File.Exists(Path.Combine(dir, "c.json")), "day-old file deleted");
+        }
+
+        static void RejectedPromptStopsTheRing()
+        {
+            string home = TestRunner.NewTempDir(), dir = TestRunner.NewTempDir();
+            string project = Directory.CreateDirectory(Path.Combine(home, "projects", "demo")).FullName;
+            string log = Path.Combine(project, "chat.jsonl"), status = Path.Combine(dir, "chat.json");
+            var submitted = S("chat", States.Working, Now, Now, "demo", "");
+            submitted.Event = "UserPromptSubmit";
+            File.WriteAllText(status, submitted.ToJson());
+            var reading = new Reading { Provider = "claude", Status = "ok", DataAtMs = Now };
+            reading.Windows.Add(new LimitWindow { Id = "five_hour", Used = 100, ResetsAtMs = Now + 45 * Min });
+            Func<long, string, string> line = (at, fields) => "{\"sessionId\":\"chat\",\"timestamp\":\"" +
+                Clock.FromMs(at).ToString("o", CultureInfo.InvariantCulture) + "\"," + fields + "}\n";
+            const string denied = "\"type\":\"assistant\",\"isApiErrorMessage\":true,\"error\":\"rate_limit\"";
+            const string skipped = "\"type\":\"attachment\",\"startedNoTurn\":true,\"attachment\":{\"hookEvent\":\"UserPromptSubmit\"}";
+            File.WriteAllText(log, line(Now - 5 * Min, denied) + line(Now - 100, "\"type\":\"user\"") +
+                line(Now, denied + ",\"isSidechain\":true") + line(Now, skipped).Replace("\"chat\"", "\"other\"") +
+                line(Now, skipped.Replace("UserPromptSubmit", "SessionStart")) + line(Now, skipped.Replace("true", "false")) +
+                line(Now, "\"type\":\"user\",\"message\":{" + denied + "}") + "{bad json}\n");
+            var tally = new SessionTally(home);
+            Func<long, List<SessionStatus>> poll = now =>
+            {
+                tally.Update(Sessions.Load(dir, now, tally), now);
+                return Sessions.Load(dir, now, tally);
+            };
+            Func<long, string> ring = now => NotchView.CellFor(reading, Sessions.Aggregate(poll(now)), now).Activity;
+            TestRunner.Eq(States.Working, ring(Now), "100%, earlier errors and unrelated records cannot hide a new turn");
+            File.AppendAllText(log, line(Now + 700, skipped));
+            TestRunner.Eq(null, ring(Now + SessionTally.EveryMs), "a delayed no-turn record stops the spinning ring without a stop hook");
+            TestRunner.Eq(States.Working, SessionStatus.Read(status).State, "the hook file stays untouched");
+            tally = new SessionTally(home);
+            TestRunner.Eq(null, ring(Now + 22 * Min), "restart does not revive a prompt that never started a turn");
+
+            TestRunner.Eq(null, ring(Now + 22 * Min + SessionTally.EveryMs), "an unchanged log stays idle");
+            File.AppendAllText(log, line(Now + 23 * Min, "\"type\":\"assistant\""));
+            TestRunner.Eq(States.Working, ring(Now + 23 * Min), "later work overrides a no-turn marker");
+            submitted.At = Now + 24 * Min;
+            File.WriteAllText(status, submitted.ToJson());
+            TestRunner.Eq(States.Working, ring(submitted.At), "a new prompt starts independently");
+            File.AppendAllText(log, line(submitted.At + 100, denied));
+            var rows = poll(submitted.At + SessionTally.EveryMs);
+            TestRunner.Eq(States.Stopped, rows[0].State, "a direct rate limit without StopFailure is stopped");
+            TestRunner.Eq(HookEvents.RateLimited, rows[0].Reason, "the reset reminder can identify the interrupted session");
+            rows.Add(S("other", States.Working, Now, Now, "", ""));
+            TestRunner.Eq(States.Working, Sessions.Aggregate(rows), "another session still spins");
+            submitted.State = States.Waiting;
+            submitted.Event = "PermissionRequest";
+            File.WriteAllText(status, submitted.ToJson());
+            TestRunner.Eq(States.Waiting, ring(submitted.At + Min), "a pending approval still pulses");
         }
 
         static void AggregatesWaitingOverWorking()

@@ -13,7 +13,7 @@ namespace Capsule
         public const long RecentMs = 10 * 60 * 1000;              // done/idle sessions stay on the card this long
         public const int MaxRows = 5;
 
-        public static List<SessionStatus> Load(string dir, long now)
+        public static List<SessionStatus> Load(string dir, long now, SessionTally tally = null)
         {
             var list = new List<SessionStatus>();
             string[] files;
@@ -38,6 +38,16 @@ namespace Capsule
                 {
                     s.State = States.Idle;
                     s.Since = s.At;
+                }
+                // Apply transcript evidence to this snapshot only. The hook still owns the status file.
+                if (tally != null && s.State == States.Working && s.Event == "UserPromptSubmit")
+                {
+                    string outcome = tally.PromptOutcome(s);
+                    if (outcome != null)
+                    {
+                        s.State = outcome;
+                        if (outcome == States.Stopped) s.Reason = HookEvents.RateLimited;
+                    }
                 }
                 list.Add(s);
             }

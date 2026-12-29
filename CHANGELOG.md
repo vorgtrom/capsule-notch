@@ -5,6 +5,7 @@ download for each one. A release takes its notes from its section here.
 
 ## Unreleased
 
+- The Claude ring stops spinning when Claude reports that a prompt hit a rate limit or never started a turn, even if the stop hook is missing.
 - Weekly limits with different reset times now appear separately. Each keeps its own usage history.
 - A turn that goes quiet for more than 30 minutes can still notify you when it finishes.
 - Clipboard previews keep emoji intact at the end of a shortened line.

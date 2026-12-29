@@ -116,6 +116,7 @@ namespace Capsule
     public sealed class SessionsModule : IModule, IDisposable
     {
         readonly string dir, settingsPath;
+        readonly SessionTally tally;
         readonly FileSystemWatcher watcher;
         readonly DispatcherTimer settle;   // one write raises several events: act once they stop
         List<SessionStatus> list;
@@ -124,17 +125,18 @@ namespace Capsule
         public event Action Changed;   // the status files changed; raised on the UI thread
 
         // Made on the UI thread, which the watcher's events are handed to.
-        public SessionsModule(string dir, string settingsPath)
+        public SessionsModule(string dir, string settingsPath, SessionTally tally)
         {
+            this.tally = tally;
             this.dir = dir;
             this.settingsPath = settingsPath;
             hooksConnected = HookSetup.IsConnected(settingsPath);
-            list = Sessions.Load(dir, Clock.NowMs());
+            list = Sessions.Load(dir, Clock.NowMs(), tally);
             settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             settle.Tick += delegate
             {
                 settle.Stop();
-                list = Sessions.Load(dir, Clock.NowMs());
+                list = Sessions.Load(dir, Clock.NowMs(), tally);
                 if (Changed != null) Changed();
             };
             Dispatcher ui = Dispatcher.CurrentDispatcher;
@@ -161,7 +163,7 @@ namespace Capsule
         public void Tick(long now)
         {
             ReadHookState();
-            list = Sessions.Load(dir, now);
+            list = Sessions.Load(dir, now, tally);
         }
 
         // Re-read each tick, so a connect or disconnect made outside the tray menu (the command line, or by hand)
